@@ -1,4 +1,5 @@
 /** Helpers for the bar charts' vertical scale. */
+import type { ChartGroup } from './types'
 
 export type Scale = {
   /** Top of the axis, in mm. */
@@ -27,6 +28,11 @@ export function niceScale(max: number, minimum = 5): Scale {
     }
     magnitude *= 10
   }
+}
+
+/** Highest amount of a chart, every series included (bars and marks). */
+export function chartMax(groups: readonly Pick<ChartGroup, 'values'>[]): number {
+  return Math.max(0, ...groups.flatMap((g) => g.values.map((v) => (typeof v === 'number' ? v : 0))))
 }
 
 /** Height of a bar as a percentage of the chart (0–100). */

@@ -12,12 +12,26 @@
     parseDayKey,
     parseMonthKey,
     summarizeMonth,
+    compareWithEstimate,
+    daysInMonth,
+    totalBetween,
     type DayEntry,
     type MonthKey,
   } from '../../lib/domain'
   import { formatAmount } from '../../lib/format'
+  import {
+    dailyEstimates,
+    ESTIMATE_LABEL,
+    estimateRange,
+    estimateStatus,
+    gaugeVsEstimateText,
+    isComplete,
+    unavailableText,
+  } from '../../lib/history-estimate'
   import { comparisonText } from '../../lib/history-text'
+  import { placeRain } from '../../lib/weather/rain.svelte'
   import ComparisonChip from './ComparisonChip.svelte'
+  import EstimateCard from './EstimateCard.svelte'
   import CountUp from '../../lib/ui/CountUp.svelte'
   import Card from '../../lib/ui/Card.svelte'
   import StatTile from './StatTile.svelte'
@@ -60,21 +74,69 @@
   }
 
   let values = $derived(summary.days.map(valueOf))
+
+  // Open-Meteo at home: what probably fell each day, read or not (e.g. during an absence).
+  let home = $derived(app.settings.location)
+  let range = $derived(
+    estimateRange(`${month}-01`, `${month}-${String(daysInMonth(month)).padStart(2, '0')}`, today),
+  )
+  let request = $derived(home && range ? placeRain(home, range.from, range.to) : null)
+  let estimateTotal = $derived(
+    request && range ? totalBetween(request.rain, range.from, range.to) : null,
+  )
+  let estimate = $derived(
+    request && range && estimateTotal
+      ? estimateStatus(request, isComplete(estimateTotal, range))
+      : null,
+  )
+  let showEstimate = $derived(estimate === 'loading' || estimate === 'ready')
+  let estimates = $derived(
+    request && range && estimate === 'ready'
+      ? dailyEstimates(
+          summary.days.map((d) => d.day),
+          request.rain,
+          range,
+        )
+      : null,
+  )
+  let gaugeVsEstimate = $derived.by(() => {
+    if (!request || !range || estimate !== 'ready') return null
+    const to = range.to
+    const comparison = compareWithEstimate(
+      summary.days.filter((d) => d.day <= to),
+      request.rain,
+    )
+    return comparison && gaugeVsEstimateText(comparison)
+  })
+
   let groups = $derived(
     summary.days.map((d, i) => {
       const n = parseDayKey(d.day).day
       return {
         label: n === 1 || n % 10 === 0 ? String(n) : '',
         longLabel: dayLabel(d.day),
-        values: [values[i]],
+        values: showEstimate ? [values[i], estimates?.[i] ?? null] : [values[i]],
       }
     }),
   )
+  let series = $derived([
+    { name: showEstimate ? 'Votre relevé' : 'Pluie', color: 'var(--gradient-bar)' },
+    ...(showEstimate
+      ? [{ name: ESTIMATE_LABEL, color: 'var(--color-estimate)', id: 'estimate' }]
+      : []),
+  ])
   let missingDays = $derived(values.filter((v) => v === 'unknown').length)
   let multiDays = $derived(values.filter((v) => v === 'multi-day').length)
 
   let legend = $derived<LegendItem[]>([
-    { label: 'Pluie du jour', kind: 'bar', color: 'var(--gradient-bar)' },
+    {
+      label: showEstimate ? 'Votre relevé' : 'Pluie du jour',
+      kind: 'bar',
+      color: 'var(--gradient-bar)',
+    },
+    ...(showEstimate
+      ? [{ label: ESTIMATE_LABEL, kind: 'bar' as const, color: 'var(--color-estimate)' }]
+      : []),
     ...(multiDays > 0 ? [{ label: 'Relevé sur plusieurs jours', kind: 'multi-day' as const }] : []),
     ...(missingDays > 0 ? [{ label: 'Pas de relevé', kind: 'unknown' as const }] : []),
   ])
@@ -96,16 +158,30 @@
   {/if}
 </section>
 
+{#if !home}
+  <EstimateCard status="none" />
+{:else if estimate}
+  <EstimateCard
+    status={estimate}
+    totalMm={estimateTotal?.totalMm ?? null}
+    toDate={isCurrent}
+    comparison={gaugeVsEstimate}
+    unavailable={unavailableText(request?.error)}
+  />
+{/if}
+
 <Card padding="compact">
   <BarChart
-    title={`Pluie par jour, ${monthName} ${year}`}
-    series={[{ name: 'Pluie', color: 'var(--gradient-bar)' }]}
+    title={`Pluie par jour, ${monthName} ${year}${showEstimate ? ', avec l’estimation Open-Meteo' : ''}`}
+    {series}
     {groups}
   />
   <ChartLegend items={legend} />
   {#if missingDays > 0}
     <p class="note">
-      {missingDays === 1 ? '1 jour sans relevé' : `${missingDays} jours sans relevé`}
+      {missingDays === 1 ? '1 jour sans relevé' : `${missingDays} jours sans relevé`}{estimates
+        ? ' : la barre grise montre l’estimation Open-Meteo.'
+        : ''}
     </p>
   {/if}
 </Card>
