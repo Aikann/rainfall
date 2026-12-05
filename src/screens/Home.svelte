@@ -1,13 +1,71 @@
 <script lang="ts">
-  import { app } from '../lib/app-store.svelte'
-  import { formatLongDate } from '../lib/format'
+  import { app, notify, recordReading } from '../lib/app-store.svelte'
+  import { clock } from '../lib/clock.svelte'
+  import {
+    activeReadings,
+    coveredDays,
+    isMultiDay,
+    latestReading,
+    monthKey,
+    summarizeMonth,
+    toLocalIso,
+    toMs,
+  } from '../lib/domain'
+  import { formatAmount, formatDateTime, formatDayCount, formatLongDate } from '../lib/format'
+  import { describeValidationErrors } from '../lib/messages'
   import { hrefs } from '../lib/router'
   import BigButton from '../lib/ui/BigButton.svelte'
   import Card from '../lib/ui/Card.svelte'
   import IconButton from '../lib/ui/IconButton.svelte'
 
-  const today = formatLongDate(new Date())
+  /** A second tap within this delay is ignored (it would record an empty interval). */
+  const REPEAT_GUARD_MS = 2 * 60_000
+
+  let now = $derived(clock.now)
+  let today = $derived(formatLongDate(now))
+  let monthName = $derived(new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(now))
+
   let greeting = $derived(app.settings.firstName ? `Bonjour ${app.settings.firstName}` : 'Bonjour')
+  let last = $derived(latestReading(app.readings))
+  let month = $derived(
+    summarizeMonth(
+      app.readings,
+      monthKey(now.getFullYear(), now.getMonth() + 1),
+      app.settings.rainyDayThresholdMm,
+    ),
+  )
+  let hasReadings = $derived(activeReadings(app.readings).length > 0)
+  let saving = $state(false)
+
+  async function noRain() {
+    if (saving) return
+    if (!last) {
+      // The first reading needs a start date: the form asks for it.
+      location.hash = hrefs.newReading
+      return
+    }
+    if (Date.now() - toMs(last.end) < REPEAT_GUARD_MS) {
+      notify('Ce relevé vient déjà d’être enregistré')
+      return
+    }
+    saving = true
+    try {
+      const plan = await recordReading({
+        draft: {
+          start: last.end,
+          end: toLocalIso(new Date()),
+          amountMm: 0,
+          kind: 'measured',
+          snow: false,
+        },
+        gaugeEmptied: true,
+      })
+      if (plan.ok) notify('Pas de pluie : c’est noté', plan.undo)
+      else notify(describeValidationErrors(plan.errors).join(' '))
+    } finally {
+      saving = false
+    }
+  }
 </script>
 
 <div class="top">
@@ -23,16 +81,48 @@
 
 <Card as="section" labelledby="last-reading-title">
   <h2 id="last-reading-title" class="card-label">Dernier relevé</h2>
-  <p class="empty">Aucun relevé pour l’instant</p>
+  {#if last}
+    <p class="figure" data-testid="last-amount">
+      {formatAmount(last.amountMm)}<span class="unit">mm</span>
+    </p>
+    <p class="detail">
+      {formatDateTime(new Date(last.end))}{#if isMultiDay(last)}, sur {formatDayCount(
+          coveredDays(last).length,
+        )}{/if}
+    </p>
+  {:else}
+    <p class="empty">Aucun relevé pour l’instant</p>
+  {/if}
 </Card>
+
+{#if hasReadings}
+  <Card as="section" labelledby="month-title">
+    <h2 id="month-title" class="visually-hidden">Ce mois-ci</h2>
+    <div class="month">
+      <div>
+        <p class="card-label">{monthName.charAt(0).toUpperCase() + monthName.slice(1)}</p>
+        <p class="stat" data-testid="month-total">
+          {month.totalMm === null ? '—' : `${formatAmount(month.totalMm)} mm`}
+        </p>
+      </div>
+      <div>
+        <p class="card-label">Jours de pluie</p>
+        <p class="stat" data-testid="month-rainy-days">{month.rainyDays}</p>
+      </div>
+    </div>
+  </Card>
+{/if}
 
 <div class="actions">
   <BigButton href={hrefs.newReading} icon="drop">Nouveau relevé</BigButton>
-  <!-- Records 0 mm in one tap once storage exists (step 4). -->
-  <BigButton variant="secondary">Pas de pluie</BigButton>
+  <BigButton variant="secondary" onclick={noRain} disabled={saving}>Pas de pluie</BigButton>
 </div>
 
 <style>
+  p {
+    margin: 0;
+  }
+
   .top {
     display: flex;
     justify-content: space-between;
@@ -53,7 +143,6 @@
   }
 
   .date {
-    margin: 0;
     font-size: var(--text-lead);
     color: var(--color-text-muted);
   }
@@ -65,9 +154,35 @@
     color: var(--color-text-muted);
   }
 
+  .figure {
+    font-size: var(--text-figure);
+    font-weight: 700;
+    line-height: 1.05;
+    color: var(--color-primary);
+  }
+
+  .unit {
+    font-size: 0.5em;
+    margin-left: 0.15em;
+  }
+
+  .detail {
+    color: var(--color-text-muted);
+  }
+
   .empty {
-    margin: 0;
     font-size: var(--text-title-sm);
+    font-weight: 700;
+  }
+
+  .month {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .stat {
+    font-size: 1.8rem;
     font-weight: 700;
   }
 

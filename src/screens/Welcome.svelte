@@ -5,10 +5,18 @@
   import Icon from '../lib/ui/Icon.svelte'
 
   let firstName = $state(app.settings.firstName)
+  let missingName = $state(false)
+  let nameField: HTMLInputElement
 
   async function start(event: SubmitEvent) {
     event.preventDefault()
-    await updateSettings({ firstName: firstName.trim() })
+    const name = firstName.trim()
+    if (!name) {
+      missingName = true
+      nameField.focus()
+      return
+    }
+    await updateSettings({ firstName: name })
     location.hash = hrefs.home
   }
 </script>
@@ -26,23 +34,20 @@
       autocapitalize="words"
       enterkeyhint="done"
       placeholder="Prénom"
+      aria-invalid={missingName}
+      aria-describedby={missingName ? 'first-name-error' : undefined}
       bind:value={firstName}
+      bind:this={nameField}
     />
+    {#if missingName}
+      <p id="first-name-error" class="error" role="alert">Indiquez votre prénom pour commencer.</p>
+    {/if}
   </div>
 
-  <div class="field">
-    <h2>Code de configuration</h2>
-    <p class="muted">Collez le code reçu par message, pour sauvegarder vos relevés en ligne.</p>
-    <p class="code-box">Le code apparaîtra ici</p>
-  </div>
+  <!-- The setup code field and "Coller le code" come with the online backup (step 6). -->
 
   <div class="actions">
-    <!-- Reading the clipboard arrives with the online backup (step 6). -->
-    <BigButton icon="clipboard">Coller le code</BigButton>
-    <BigButton variant="secondary" type="submit">Continuer sans code</BigButton>
-    <p class="muted center">
-      Si des relevés existent déjà en ligne, ils seront récupérés automatiquement.
-    </p>
+    <BigButton type="submit">Commencer</BigButton>
   </div>
 </form>
 
@@ -53,6 +58,12 @@
     gap: 22px;
     flex: 1;
     padding-top: 28px;
+  }
+
+  .error {
+    margin: 0;
+    color: var(--color-error-text);
+    font-weight: 700;
   }
 
   .logo {
@@ -79,12 +90,6 @@
   }
 
   label,
-  h2 {
-    margin: 0;
-    font-size: var(--text-lead);
-    font-weight: 700;
-  }
-
   input {
     min-height: 3.2rem;
     border: 2px solid var(--color-border-strong);
@@ -101,29 +106,6 @@
 
   p {
     margin: 0;
-  }
-
-  .muted {
-    font-size: var(--text-secondary);
-    line-height: 1.35;
-    color: var(--color-text-muted);
-  }
-
-  .center {
-    text-align: center;
-  }
-
-  .code-box {
-    min-height: 3.2rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 12px;
-    border: 2px dashed var(--color-border-strong);
-    border-radius: 16px;
-    background: var(--color-surface);
-    color: var(--color-text-muted);
-    text-align: center;
   }
 
   .actions {

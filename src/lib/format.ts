@@ -63,3 +63,87 @@ export function formatMonthYear(date: Date, timeZone?: string): string {
 function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase('fr-FR') + text.slice(1)
 }
+
+/** `8 h 10`, `14 h` (French spoken style, easier to read than `08:10`). */
+export function formatTime(date: Date): string {
+  const minutes = date.getMinutes()
+  return minutes === 0
+    ? `${date.getHours()} h`
+    : `${date.getHours()} h ${String(minutes).padStart(2, '0')}`
+}
+
+function startOfLocalDay(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+}
+
+/** Whole calendar days between two instants' local dates (`b` − `a`). */
+function calendarDaysBetween(a: Date, b: Date): number {
+  return Math.round((startOfLocalDay(b) - startOfLocalDay(a)) / 86_400_000)
+}
+
+/**
+ * A moment relative to `now`, for sentences such as "depuis …":
+ * `aujourd’hui à 8 h`, `hier à 18 h 30`, `mardi à 8 h 10` (within the last
+ * week), else `le 3 décembre à 8 h` (with the year when it differs).
+ */
+export function formatMoment(date: Date, now: Date): string {
+  const days = calendarDaysBetween(date, now)
+  const time = formatTime(date)
+  if (days === 0) return `aujourd’hui à ${time}`
+  if (days === 1) return `hier à ${time}`
+  if (days > 1 && days < 7) {
+    const weekday = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' }).format(date)
+    return `${weekday} à ${time}`
+  }
+  const sameYear = date.getFullYear() === now.getFullYear()
+  const day = new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    year: sameYear ? undefined : 'numeric',
+  }).format(date)
+  return `le ${day} à ${time}`
+}
+
+/**
+ * A moment after "de" with French elision: `d’hier à 8 h`, `d’aujourd’hui à 8 h`,
+ * `de mardi à 8 h`, `du 3 décembre à 8 h`.
+ */
+export function formatMomentAfterDe(date: Date, now: Date): string {
+  const moment = formatMoment(date, now)
+  if (moment.startsWith('le ')) return `du ${moment.slice(3)}`
+  if (/^[aeiouh]/.test(moment)) return `d’${moment}`
+  return `de ${moment}`
+}
+
+/** `Mardi 3 décembre à 8 h 10`. */
+export function formatDateTime(date: Date): string {
+  return `${formatLongDate(date)} à ${formatTime(date)}`
+}
+
+/** `Mardi 3` (list rows, grouped by month). */
+export function formatWeekdayAndDay(date: Date): string {
+  return capitalize(
+    new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric' }).format(date),
+  )
+}
+
+/** An instant as the value of an `<input type="datetime-local">` (local time, minutes). */
+export function toDatetimeLocal(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  )
+}
+
+/** Parses an `<input type="datetime-local">` value (local time); `null` if empty or invalid. */
+export function fromDatetimeLocal(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+/** `1 jour`, `3 jours`. */
+export function formatDayCount(days: number): string {
+  return days === 1 ? '1 jour' : `${days} jours`
+}

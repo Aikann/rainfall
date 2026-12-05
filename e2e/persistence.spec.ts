@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { openApp } from './helpers.ts'
 
 test('the text size survives a reload', async ({ page }) => {
-  await page.goto('/#/settings')
+  await openApp(page, '/#/settings')
   await page
     .locator('label')
     .filter({ has: page.getByRole('radio', { name: 'Très grand', exact: true }) })
@@ -18,7 +19,7 @@ test('the text size survives a reload', async ({ page }) => {
 test('the first name survives a reload', async ({ page }) => {
   await page.goto('/#/welcome')
   await page.getByLabel('Votre prénom').fill('Camille')
-  await page.getByRole('button', { name: 'Continuer sans code' }).click()
+  await page.getByRole('button', { name: 'Commencer' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Bonjour Camille' })).toBeVisible()
 
   await page.reload()

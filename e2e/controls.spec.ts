@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openApp, recordFirstReading } from './helpers.ts'
 
 test.describe('amount stepper', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/#/new')
+    await openApp(page, '/#/new')
   })
 
   const amount = (page: Page) => page.getByRole('textbox', { name: 'Quantité relevée' })
@@ -55,6 +56,8 @@ test.describe('amount stepper', () => {
 })
 
 test('answers whether the gauge was emptied', async ({ page }) => {
+  await openApp(page)
+  await recordFirstReading(page, 2)
   await page.goto('/#/new')
   const yes = page.getByRole('radio', { name: 'Oui' })
   const no = page.getByRole('radio', { name: 'Non' })
@@ -72,7 +75,7 @@ test('changes the text size of the whole app', async ({ page }) => {
       .getByRole('heading', { level: 1, name })
       .evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
 
-  await page.goto('/#/settings')
+  await openApp(page, '/#/settings')
   await expect(page.getByRole('radio', { name: 'Grand', exact: true })).toBeChecked()
   expect(await rootFontSize()).toBe('20px')
   const largeTitle = await fontSizeOf('Réglages')

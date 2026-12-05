@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { openApp } from './helpers.ts'
 
 test('shows the home screen in French', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await expect(page.getByRole('heading', { level: 1, name: 'Bonjour' })).toBeVisible()
   const today = new Intl.DateTimeFormat('fr-FR', {
     weekday: 'long',
@@ -15,7 +16,7 @@ test('shows the home screen in French', async ({ page }) => {
 })
 
 test('links a web app manifest with the app icons', async ({ page, request }) => {
-  await page.goto('/')
+  await openApp(page)
   const href = await page.locator('link[rel="manifest"]').getAttribute('href')
   expect(href).toBeTruthy()
   const manifest = await (await request.get(href!)).json()
@@ -24,7 +25,7 @@ test('links a web app manifest with the app icons', async ({ page, request }) =>
 })
 
 test('keeps working offline once loaded', async ({ page, context }) => {
-  await page.goto('/#/settings')
+  await openApp(page, '/#/settings')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload() // now controlled by the service worker
   await context.setOffline(true)

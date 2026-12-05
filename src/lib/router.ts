@@ -11,6 +11,7 @@ export type Route =
   | { name: 'new' }
   | { name: 'history'; view: HistoryView }
   | { name: 'readings' }
+  | { name: 'edit'; id: string }
   | { name: 'settings' }
 
 export type RouteName = Route['name']
@@ -28,6 +29,9 @@ export function parseRoute(hash: string): Route {
     if (second === undefined || second === 'month') return { name: 'history', view: 'month' }
     if (second === 'year') return { name: 'history', view: 'year' }
     return HOME
+  }
+  if (first === 'readings' && second !== undefined) {
+    return rest.length === 0 ? { name: 'edit', id: decodeURIComponent(second) } : HOME
   }
   if (second !== undefined) return HOME
   switch (first) {
@@ -48,6 +52,8 @@ export function routeHref(route: Route): string {
       return '#/'
     case 'history':
       return `#/history/${route.view}`
+    case 'edit':
+      return `#/readings/${encodeURIComponent(route.id)}`
     default:
       return `#/${route.name}`
   }
@@ -62,6 +68,7 @@ export const hrefs = {
   historyYear: routeHref({ name: 'history', view: 'year' }),
   readings: routeHref({ name: 'readings' }),
   settings: routeHref({ name: 'settings' }),
+  edit: (id: string) => routeHref({ name: 'edit', id }),
 } as const
 
 /** Screens that show the bottom tab bar, and which tab they highlight. */

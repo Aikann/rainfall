@@ -9,6 +9,9 @@
 
 - Everything in the repository is in English; the UI copy is in French.
 - No secrets, personal data or private URLs in the repository, ever.
+- Each step is developed on a `step-N-…` branch (CI tests every branch) and
+  reviewed by an **independent reviewer agent** before it is merged into
+  `main`; a final review of the whole project closes the plan.
 - A step is **done** when: `npm run check` (types + lint), `npm test` (unit)
   and `npm run test:e2e` (when the step has UI) pass, CI is green, and the
   "Maintainer check" of the step has been done.
