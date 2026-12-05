@@ -14,6 +14,10 @@
   import Backup from './screens/Backup.svelte'
   import SetupCode from './screens/SetupCode.svelte'
   import Welcome from './screens/Welcome.svelte'
+  import Elsewhere from './screens/elsewhere/Elsewhere.svelte'
+  import PlaceDetail from './screens/elsewhere/PlaceDetail.svelte'
+  import PlaceSearch from './screens/elsewhere/PlaceSearch.svelte'
+  import { placeKey } from './lib/domain'
 
   const displayMode = detectDisplayMode(navigator as { standalone?: boolean }, (q) =>
     window.matchMedia(q),
@@ -97,6 +101,14 @@
       <Backup />
     {:else if route.name === 'setup-code'}
       <SetupCode />
+    {:else if route.name === 'elsewhere'}
+      <Elsewhere />
+    {:else if route.name === 'place'}
+      {#key placeKey(route.place)}<PlaceDetail place={route.place} />{/key}
+    {:else if route.name === 'add-place'}
+      <PlaceSearch mode="add" />
+    {:else if route.name === 'home-place'}
+      <PlaceSearch mode="home" />
     {:else}
       <Home />
     {/if}
