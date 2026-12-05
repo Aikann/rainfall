@@ -98,16 +98,20 @@
         <p class="region">{[isHome && 'Chez vous', place.region].filter(Boolean).join(' · ')}</p>
       {/if}
     </div>
-    {#if !isHome}
+  </div>
+  <!-- The home town may also be a favourite: it must stay removable. -->
+  {#if !isHome || isFavorite}
+    <div class="favorite">
       <StarButton
         pressed={isFavorite}
         addLabel="Ajouter aux favoris"
         removeLabel="Retirer des favoris"
         onclick={toggleFavorite}
         disabled={saving}
+        withText
       />
-    {/if}
-  </div>
+    </div>
+  {/if}
 </header>
 
 <div role="status" class="status">
@@ -197,6 +201,11 @@
 <EstimatesFootnote />
 
 <style>
+  .favorite {
+    display: flex;
+    margin-top: 12px;
+  }
+
   p {
     margin: 0;
   }

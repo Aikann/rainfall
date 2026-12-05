@@ -10,21 +10,32 @@
     removeLabel: string
     onclick: () => void
     disabled?: boolean
+    /** Shows the action in words next to the star (clearer than the star alone). */
+    withText?: boolean
   }
 
-  let { pressed, addLabel, removeLabel, onclick, disabled = false }: Props = $props()
+  let {
+    pressed,
+    addLabel,
+    removeLabel,
+    onclick,
+    disabled = false,
+    withText = false,
+  }: Props = $props()
 </script>
 
 <button
   class="pressable star"
   class:pressed
+  class:with-text={withText}
   type="button"
-  aria-label={pressed ? removeLabel : addLabel}
+  aria-label={withText ? undefined : pressed ? removeLabel : addLabel}
   aria-pressed={pressed}
   {disabled}
   {onclick}
 >
   <Icon name="star" size={1.4} strokeWidth={1.8} fill={pressed ? '#e8a317' : 'none'} />
+  {#if withText}<span>{pressed ? removeLabel : addLabel}</span>{/if}
 </button>
 
 <style>
@@ -45,6 +56,20 @@
     color: var(--color-text-muted);
     cursor: pointer;
     touch-action: manipulation;
+  }
+
+  .star.with-text {
+    width: auto;
+    gap: 8px;
+    padding: 0 16px 0 12px;
+    border-radius: 999px;
+    font-size: var(--text-secondary);
+    font-weight: 700;
+  }
+
+  .star.with-text.pressed {
+    /* The words must read well: dark text on the light yellow. */
+    color: var(--color-text);
   }
 
   .star.pressed {
