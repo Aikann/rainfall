@@ -55,9 +55,16 @@
 <style>
   .mascot {
     flex: none;
-    width: 3.4rem;
+    /* Capped so a long first name keeps its line on a small screen. */
+    width: clamp(44px, 3.4rem, 60px);
     height: auto;
     overflow: visible;
+  }
+
+  @media (max-width: 359px) {
+    .mascot {
+      width: 44px;
+    }
   }
 
   .body {
@@ -83,7 +90,7 @@
       opacity: 1;
     }
     40% {
-      transform: scale(1.08, 0.92);
+      transform: translateY(0) scale(1.08, 0.92);
     }
     58% {
       transform: translateY(-8px) scale(0.97, 1.03);
@@ -92,7 +99,7 @@
       transform: translateY(0) scale(1.03, 0.97);
     }
     100% {
-      transform: none;
+      transform: translateY(0) scale(1, 1);
     }
   }
 
