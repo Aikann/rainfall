@@ -91,7 +91,9 @@ téléphone_, with a button to bring them back.
 
 - **New version of `Code.gs`**: paste the new content, save, then
   **Deploy → Manage deployments → ✏️ (edit) → Version: New version → Deploy**.
-  The URL stays the same, so the phone needs nothing.
+  The URL stays the same, so the phone needs nothing. An older script keeps
+  working: it only ignores the settings it does not know (e.g. the
+  favourite towns, added in step 8).
 - **Change the secret** (e.g. a code was leaked): in the Apps Script project,
   **Project Settings → Script properties**, delete `SECRET`, run `setup`
   again, build a new code and enter it on the phone. The old code stops
@@ -104,7 +106,8 @@ téléphone_, with a button to bring them back.
   `amount_mm`, `kind` (`measured` or `declared-dry`), `snow`,
   `snow_depth_cm`, `comment`, `created_at`, `updated_at`, `deleted`.
 - `settings`: `key` / `value` (JSON) for the first name, the rainy-day
-  threshold and the text size. The backup address and secret are never
+  threshold, the text size, the home town (`location`) and the favourite
+  towns (`favoritePlaces`). The backup address and secret are never
   written there.
 
 The Sheet is the reference copy, but the app never reads manual edits back

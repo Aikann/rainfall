@@ -53,14 +53,26 @@ charts.
    readings with it and to look at rainfall elsewhere (second phase, after
    entry, history and backup).
 
-## External rainfall data (second phase)
+## External rainfall data (step 8)
 
-Candidate: [Open-Meteo](https://open-meteo.com/) — free, no API key, CORS
-enabled (callable directly from the PWA), daily `precipitation_sum` and
-`snowfall_sum` for any coordinates. Archive API (reanalysis, a few days of
-delay) for history, forecast API with `past_days` for recent days. Values are
-model estimates on a grid, not station measurements: comparisons are
-indicative. The location is set on the device, never committed.
+[Open-Meteo](https://open-meteo.com/) — free, no API key, CORS enabled
+(called directly from the PWA): daily `precipitation_sum` for any
+coordinates, in the Europe/Paris time zone. Past days come from the
+historical-forecast API (archived high-resolution model runs, from 2022),
+recent days and the forecast from the forecast API. Values are model
+estimates, not measurements: the app always labels them « Open-Meteo
+(estimation) ». The towns are chosen on the device by name (geocoding
+search, no GPS), kept in the settings and backed up to the Sheet, never
+committed.
+
+- **History**: when the home town is set, the month chart pairs each day's
+  reading with a grey estimate bar (also on days without a reading), and a
+  card compares gauge and estimate over the days known on both sides. The
+  year chart shows the monthly estimate as a grey mark (no third bar).
+- **« Ailleurs »** (4th tab): the home town first, then favourite towns,
+  each with the last 7 days, yesterday and tomorrow; a town's page adds the
+  forecast, month and year totals and a comparison with the home gauge.
+  Towns are found by name and starred to become favourites.
 
 ## Open questions
 

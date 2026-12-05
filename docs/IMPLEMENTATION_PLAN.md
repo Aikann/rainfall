@@ -242,9 +242,20 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
 
 ### Phase 2
 
-- **Step 8 — Open-Meteo**: home location (set once, GPS or manual), daily
-  reference precipitation, "mon relevé vs la météo" comparison, favourite
-  places elsewhere.
+- **Step 8 — Open-Meteo** (mockups O1–O4 « Open-Meteo et Ailleurs »):
+  - `src/lib/domain/weather.ts`: estimates by day (`DailyRain`), totals,
+    monthly totals, gauge-vs-estimate comparison on days known on both
+    sides, ratio between two places.
+  - `src/lib/weather/`: Open-Meteo client (geocoding, historical-forecast and
+    forecast APIs), fetch planning and cache (`cache.ts`: past days fetched
+    once, recent days and forecast refreshed after an hour), localStorage
+    persistence and reactive loading (`rain.svelte.ts`).
+  - Settings `location` (home town, chosen by name) and `favoritePlaces`,
+    backed up (`SETTINGS_KEYS` in `Code.gs`).
+  - Routes `#/elsewhere`, `#/elsewhere/<lat>,<lon>/<name>/<region>`,
+    `#/elsewhere/add`, `#/settings/home`; 4th tab « Ailleurs ».
+  - History: paired grey bars (month), grey marks (year), comparison card.
+  - e2e tests mock every `*.open-meteo.com` request.
 - **Step 9 — Polish and animations** (done before step 7, branch
   `step-polish`, following the "Finitions" mockups): soft two-layer shadows,
   gradient primary buttons, press feedback (`.pressable`, scale on `:active`,
