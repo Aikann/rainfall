@@ -1,50 +1,83 @@
 <script lang="ts">
+  import { tick } from 'svelte'
+  import { appState } from './lib/app-state.svelte'
   import { detectDisplayMode } from './lib/display-mode'
+  import { parseRoute, tabOf } from './lib/router'
+  import TabBar from './lib/ui/TabBar.svelte'
+  import History from './screens/History.svelte'
+  import Home from './screens/Home.svelte'
+  import NewReading from './screens/NewReading.svelte'
+  import Readings from './screens/Readings.svelte'
+  import Settings from './screens/Settings.svelte'
+  import Welcome from './screens/Welcome.svelte'
 
   const displayMode = detectDisplayMode(navigator as { standalone?: boolean }, (q) =>
     window.matchMedia(q),
   )
   let online = $state(navigator.onLine)
+  let route = $state(parseRoute(location.hash))
+  let tab = $derived(tabOf(route))
+  let main: HTMLElement
+
+  // The root font size follows the text-size setting (see app.css).
+  $effect(() => {
+    document.documentElement.dataset.textSize = appState.textSize
+  })
+
+  async function onhashchange() {
+    route = parseRoute(location.hash)
+    await tick()
+    // A new screen starts at the top, and screen readers announce its title.
+    window.scrollTo(0, 0)
+    main.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
+  }
 </script>
 
-<svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
+<svelte:window {onhashchange} ononline={() => (online = true)} onoffline={() => (online = false)} />
 
-<main>
-  <h1>Pluviomètre</h1>
-  <p>L'application est en cours de construction.</p>
+<div class="app">
+  <main bind:this={main} class:with-tabs={tab !== null}>
+    {#if route.name === 'welcome'}
+      <Welcome />
+    {:else if route.name === 'new'}
+      <NewReading />
+    {:else if route.name === 'history'}
+      <History view={route.view} />
+    {:else if route.name === 'readings'}
+      <Readings />
+    {:else if route.name === 'settings'}
+      <Settings {displayMode} {online} />
+    {:else}
+      <Home />
+    {/if}
+  </main>
 
-  <ul class="status" aria-label="État de l'application">
-    <li data-testid="display-mode">
-      {displayMode === 'standalone'
-        ? 'Installée sur l’écran d’accueil'
-        : 'Ouverte dans le navigateur'}
-    </li>
-    <li data-testid="network">{online ? 'Connectée' : 'Hors connexion'}</li>
-    <li>Version {__APP_VERSION__}</li>
-  </ul>
-</main>
+  {#if tab !== null}
+    <TabBar active={tab} />
+  {/if}
+</div>
 
 <style>
-  main {
-    max-width: 480px;
-    margin: 0 auto;
-    padding: 32px 20px;
-  }
-
-  h1 {
-    font-size: 36px;
-    margin: 0 0 12px;
-    color: var(--color-primary);
-  }
-
-  .status {
-    list-style: none;
-    padding: 20px;
-    margin: 24px 0 0;
-    background: var(--color-surface);
-    border-radius: var(--radius-card);
+  .app {
+    min-height: calc(100dvh - env(safe-area-inset-top));
     display: flex;
     flex-direction: column;
-    gap: 8px;
+  }
+
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: var(--page-max-width);
+    margin: 0 auto;
+    padding: var(--page-padding) var(--page-padding)
+      calc(var(--page-padding) + env(safe-area-inset-bottom));
+  }
+
+  main.with-tabs {
+    /* The tab bar handles the bottom safe area. */
+    padding-bottom: var(--page-padding);
   }
 </style>

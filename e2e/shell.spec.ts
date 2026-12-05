@@ -1,9 +1,17 @@
 import { expect, test } from '@playwright/test'
 
-test('shows the placeholder home page in French', async ({ page }) => {
+test('shows the home screen in French', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Pluviomètre' })).toBeVisible()
-  await expect(page.getByTestId('display-mode')).toHaveText('Ouverte dans le navigateur')
+  await expect(page.getByRole('heading', { level: 1, name: 'Bonjour' })).toBeVisible()
+  const today = new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date())
+  await expect(page.getByTestId('today')).toHaveText(today, { ignoreCase: true })
+  await expect(page.getByText('Aucun relevé pour l’instant')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Nouveau relevé' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pas de pluie' })).toBeVisible()
 })
 
 test('links a web app manifest with the app icons', async ({ page, request }) => {
@@ -16,11 +24,12 @@ test('links a web app manifest with the app icons', async ({ page, request }) =>
 })
 
 test('keeps working offline once loaded', async ({ page, context }) => {
-  await page.goto('/')
+  await page.goto('/#/settings')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload() // now controlled by the service worker
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Pluviomètre' })).toBeVisible()
-  await expect(page.getByTestId('network')).toHaveText('Hors connexion')
+  await expect(page.getByRole('heading', { level: 1, name: 'Réglages' })).toBeVisible()
+  await expect(page.getByText('Hors connexion')).toBeVisible()
+  await expect(page.getByText('Navigateur')).toBeVisible()
 })
