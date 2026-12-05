@@ -113,9 +113,34 @@
   }
 
   /* A tap replays at once: no pause with the drop missing. */
-  .replay-now .body,
+  /*
+   * A tap replays a hop, not the drop-in: the drop-in starts hidden (it
+   * falls from above), which made the drop vanish for a frame on each tap.
+   */
+  .replay-now .body {
+    animation: hop 0.9s var(--ease-out) both;
+  }
+
   .replay-now .splash {
-    animation-delay: 0s;
+    animation: splash 0.9s ease-out both;
+  }
+
+  @keyframes hop {
+    0% {
+      transform: translateY(0) scale(1, 1);
+    }
+    18% {
+      transform: translateY(0) scale(1.08, 0.92);
+    }
+    42% {
+      transform: translateY(-12px) scale(0.97, 1.03);
+    }
+    66% {
+      transform: translateY(0) scale(1.04, 0.96);
+    }
+    100% {
+      transform: translateY(0) scale(1, 1);
+    }
   }
 
   @keyframes drop-in {
