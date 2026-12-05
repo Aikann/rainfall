@@ -1,8 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/app-store.svelte'
-  import { clock } from '../lib/clock.svelte'
   import { activeReadings, toMs, type Reading } from '../lib/domain'
-  import { formatAmount, formatMoment, formatMonthYear, formatWeekdayAndDay } from '../lib/format'
+  import { formatAmount, formatInterval, formatMonthYear, formatWeekdayAndDay } from '../lib/format'
   import { readingTags } from '../lib/reading-tags'
   import { hrefs } from '../lib/router'
   import BigButton from '../lib/ui/BigButton.svelte'
@@ -42,7 +41,7 @@
         {#each group.readings as reading (reading.id)}
           <ListRow
             label={formatWeekdayAndDay(new Date(reading.end))}
-            detail={`depuis ${formatMoment(new Date(reading.start), clock.now)}`}
+            detail={formatInterval(new Date(reading.start), new Date(reading.end))}
             value={`${formatAmount(reading.amountMm)} mm`}
             strongValue
             href={hrefs.edit(reading.id)}

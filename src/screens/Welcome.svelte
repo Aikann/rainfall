@@ -89,7 +89,12 @@
     gap: 8px;
   }
 
-  label,
+  label {
+    margin: 0;
+    font-size: var(--text-lead);
+    font-weight: 700;
+  }
+
   input {
     min-height: 3.2rem;
     border: 2px solid var(--color-border-strong);
