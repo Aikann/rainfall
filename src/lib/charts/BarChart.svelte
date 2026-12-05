@@ -79,23 +79,26 @@
     {#each groups as group, i (i)}<span>{group.label}</span>{/each}
   </div>
 
-  <table class="visually-hidden">
-    <caption>{title}</caption>
-    <thead>
-      <tr>
-        <th scope="col">Période</th>
-        {#each series as s (s.name)}<th scope="col">{s.name}</th>{/each}
-      </tr>
-    </thead>
-    <tbody>
-      {#each groups as group, i (i)}
+  <!-- Hidden in a div: on a <table>, the 1px size and overflow of .visually-hidden do not apply. -->
+  <div class="visually-hidden">
+    <table>
+      <caption>{title}</caption>
+      <thead>
         <tr>
-          <th scope="row">{group.longLabel}</th>
-          {#each group.values as value, s (s)}<td>{spoken(value)}</td>{/each}
+          <th scope="col">Période</th>
+          {#each series as s (s.name)}<th scope="col">{s.name}</th>{/each}
         </tr>
-      {/each}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {#each groups as group, i (i)}
+          <tr>
+            <th scope="row">{group.longLabel}</th>
+            {#each group.values as value, s (s)}<td>{spoken(value)}</td>{/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
 </figure>
 
 <style>
