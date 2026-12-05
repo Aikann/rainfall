@@ -18,6 +18,14 @@
   the device's local time zone (Europe/Paris in practice).
 - Amounts: millimetres, one decimal, stored as numbers.
 
+## How the maintainer tests
+
+The maintainer has no iPhone. Maintainer checks are done on Windows in Chrome
+or Edge: device toolbar (F12 → iPhone viewport) for the look, and "Install
+app" from the address bar for the installed/offline behaviour. Safari-specific
+behaviour is covered by the Playwright WebKit tests in CI; the first test on a
+real iPhone happens with the end user (step 7, or earlier if convenient).
+
 ## Tech stack
 
 | Concern          | Choice                                                              |
