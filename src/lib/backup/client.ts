@@ -6,11 +6,18 @@
 import type { Reading, Settings } from '../domain'
 import type { BackupConfig } from './setup-code'
 
-export type BackupSummary = { count: number; lastUpdatedAt: string | null }
+/** The ids of every row of the backup, deleted readings included. */
+export type BackupSummary = { ids: string[] }
 export type BackupExport = { readings: unknown[]; settings: Record<string, unknown> }
 
 /** Why a backup request failed, for the messages shown to the user. */
-export type BackupErrorKind = 'offline' | 'unauthorized' | 'not-set-up' | 'server'
+export type BackupErrorKind =
+  | 'offline'
+  | 'unauthorized'
+  | 'not-set-up'
+  | 'server'
+  /** The backup's readings and this phone's cannot be merged (overlaps). */
+  | 'conflict'
 
 export class BackupError extends Error {
   readonly kind: BackupErrorKind
@@ -58,7 +65,13 @@ export function createBackupClient(
     if (data.ok !== true) {
       const error = String(data.error ?? 'server')
       const kind: BackupErrorKind =
-        error === 'unauthorized' ? 'unauthorized' : error === 'not-set-up' ? 'not-set-up' : 'server'
+        error === 'unauthorized'
+          ? 'unauthorized'
+          : error === 'not-set-up'
+            ? 'not-set-up'
+            : error === 'busy'
+              ? 'offline'
+              : 'server'
       throw new BackupError(kind, String(data.message ?? error))
     }
     return data
@@ -73,10 +86,8 @@ export function createBackupClient(
     },
     async summary() {
       const data = await call('summary')
-      return {
-        count: Number(data.count) || 0,
-        lastUpdatedAt: typeof data.lastUpdatedAt === 'string' ? data.lastUpdatedAt : null,
-      }
+      const ids = Array.isArray(data.ids) ? data.ids : []
+      return { ids: ids.filter((id): id is string => typeof id === 'string') }
     },
     async export() {
       const data = await call('export')

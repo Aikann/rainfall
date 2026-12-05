@@ -121,7 +121,7 @@ type Settings = {
   `{ "secret", "action", ... }`:
   - `upsert` `{ readings: Reading[] }` → upsert rows by `id`;
   - `putSettings` `{ settings }` (without `backup`);
-  - `summary` → `{ count, lastUpdatedAt }` (count includes deleted rows);
+  - `summary` → `{ ids }`, every row's id, deleted readings included;
   - `export` → `{ readings, settings }` for a restore.
 - The secret lives in the script's _Script Properties_, never in the repo.
 - Sheet `readings`, one row per reading, columns: `id`, `start`, `end`,
@@ -217,11 +217,16 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
 - Sync (`src/lib/backup/`): the outbox is sent on launch, after every change,
   when the device comes back online or visible, and every 5 minutes while
   changes wait. The demo database never queues anything.
-- Loss detection: after a sync, the backup's reading count is compared with
-  the phone's; if the backup has more, the home screen offers to bring them
-  back. A restore merges (most recent version of each reading wins; a
-  local-only reading overlapping the backup is marked deleted), in one
-  IndexedDB transaction.
+- Loss detection: after a successful send, the ids on both sides are
+  compared. Readings the backup lacks are queued and sent again; if the
+  backup has readings the phone lacks, the home screen offers to bring them
+  back. A restore merges (most recent version of each reading wins;
+  overlapping readings: the backup's beats a phone-only one, else the first
+  created stays, the other is marked deleted) inside one IndexedDB
+  transaction that reads the local data itself. Entering a code merges the
+  backup in before the first send; a code for another sheet queues
+  everything. Backup tasks run one at a time; outbox entries carry a unique
+  token so a change made during an upload is never acknowledged by it.
 - Screens: setup code on the welcome screen (optional, with **Coller**),
   _Réglages → Sauvegarde en ligne_ (status, send now, restore, change code),
   status line on the home screen.

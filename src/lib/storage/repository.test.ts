@@ -108,19 +108,28 @@ describe('demo database', () => {
 })
 
 describe('restore from the backup', () => {
-  it('replaces everything at once and queues only what the backup lacks', async () => {
+  it('writes the merge result at once, keeping pending changes queued', async () => {
     const repo = await openRepo()
-    await repo.saveReadings([reading('2026-03-01 08:00', '2026-03-02 08:00', 1)])
+    const pending = reading('2026-03-01 08:00', '2026-03-02 08:00', 1)
+    await repo.saveReadings([pending])
     const fromBackup = reading('2026-04-01 08:00', '2026-04-02 08:00', 2)
     const localOnly = reading('2026-04-02 08:00', '2026-04-03 08:00', 3)
-    await repo.restore({
-      readings: [fromBackup, localOnly],
-      settings: { ...DEFAULT_SETTINGS, firstName: 'Camille' },
-      toSend: [localOnly],
+    let seen: string[] = []
+    await repo.restore((local) => {
+      seen = local.readings.map((r) => r.id)
+      expect(local.settingsPending).toBe(false)
+      return {
+        readings: [pending, fromBackup, localOnly],
+        toSend: [localOnly],
+        settings: { ...local.settings, firstName: 'Camille' },
+      }
     })
-    expect(await repo.listReadings()).toHaveLength(2)
+    expect(seen).toEqual([pending.id])
+    expect(await repo.listReadings()).toHaveLength(3)
     expect((await repo.getSettings()).firstName).toBe('Camille')
-    expect((await repo.listOutbox()).map((e) => e.key)).toEqual([`reading:${localOnly.id}`])
+    expect((await repo.listOutbox()).map((e) => e.key).sort()).toEqual(
+      [`reading:${localOnly.id}`, `reading:${pending.id}`].sort(),
+    )
   })
 
   it('refuses overlapping readings and keeps the current data', async () => {
@@ -128,16 +137,40 @@ describe('restore from the backup', () => {
     const kept = reading('2026-03-01 08:00', '2026-03-02 08:00', 1)
     await repo.saveReadings([kept])
     await expect(
-      repo.restore({
+      repo.restore((local) => ({
         readings: [
           reading('2026-04-01 08:00', '2026-04-02 08:00', 2),
           reading('2026-04-01 20:00', '2026-04-02 20:00', 2),
         ],
-        settings: DEFAULT_SETTINGS,
+        settings: local.settings,
         toSend: [],
-      }),
+      })),
     ).rejects.toThrow(OverlapError)
     expect(await repo.listReadings()).toEqual([kept])
+  })
+
+  it('queues readings again on demand', async () => {
+    const repo = await openRepo()
+    const a = reading('2026-03-01 08:00', '2026-03-02 08:00', 1)
+    await repo.saveReadings([a])
+    await repo.acknowledgeOutbox(await repo.listOutbox())
+    await repo.requeue(undefined, true)
+    expect((await repo.listOutbox()).map((e) => e.key).sort()).toEqual(
+      [`reading:${a.id}`, 'settings'].sort(),
+    )
+  })
+})
+
+describe('outbox acknowledgement', () => {
+  it('a change queued again in the same second is not lost', async () => {
+    const repo = await openRepo()
+    const a = reading('2026-03-01 08:00', '2026-03-02 08:00', 1)
+    const now = date('2026-03-02 08:00')
+    await repo.saveReadings([a], now)
+    const sent = await repo.listOutbox()
+    await repo.saveReadings([{ ...a, amountMm: 9 }], now)
+    await repo.acknowledgeOutbox(sent)
+    expect(await repo.listOutbox()).toHaveLength(1)
   })
 })
 

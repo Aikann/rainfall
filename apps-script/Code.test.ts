@@ -37,7 +37,7 @@ describe('Apps Script backup', () => {
     script.post({ secret, action: 'upsert', readings: [reading('a')] })
     script.setup()
     expect(script.properties.get('SECRET')).toBe(secret)
-    expect(script.post({ secret, action: 'summary' }).count).toBe(1)
+    expect(script.post({ secret, action: 'summary' }).ids).toEqual(['a'])
   })
 
   it('refuses requests without the right secret', () => {
@@ -68,22 +68,36 @@ describe('Apps Script backup', () => {
     expect(script.post({ secret, action: 'export' }).readings).toHaveLength(3)
   })
 
-  it('summarizes the backup: count and last change', () => {
-    expect(script.post({ secret, action: 'summary' })).toEqual({
-      ok: true,
-      count: 0,
-      lastUpdatedAt: null,
-    })
+  it('summarizes the backup with the id of every row', () => {
+    expect(script.post({ secret, action: 'summary' })).toEqual({ ok: true, ids: [] })
     script.post({
       secret,
       action: 'upsert',
-      readings: [reading('a'), reading('b', { updatedAt: '2026-04-03T09:00:00+02:00' })],
+      readings: [reading('a'), reading('b', { deleted: true })],
     })
-    expect(script.post({ secret, action: 'summary' })).toEqual({
-      ok: true,
-      count: 2,
-      lastUpdatedAt: '2026-04-03T09:00:00+02:00',
+    expect(script.post({ secret, action: 'summary' })).toEqual({ ok: true, ids: ['a', 'b'] })
+  })
+
+  it('keeps comments that look like formulas as text', () => {
+    const comments = ['=)', '+3 mm', '-', '@maison', 'normal']
+    script.post({
+      secret,
+      action: 'upsert',
+      readings: comments.map((comment, i) => reading(`c${i}`, { comment })),
     })
+    const cells = script.sheets
+      .get('readings')!
+      .cells.slice(1)
+      .map((row) => row[7])
+    expect(cells).toEqual(["'=)", "'+3 mm", "'-", "'@maison", 'normal'])
+    expect(
+      script.post({ secret, action: 'export' }).readings.map((r: { comment: string }) => r.comment),
+    ).toEqual(comments)
+  })
+
+  it('answers "busy" when another request holds the lock too long', () => {
+    script.lockFree = false
+    expect(script.post({ secret, action: 'summary' })).toEqual({ ok: false, error: 'busy' })
   })
 
   it('stores the settings, but never the backup configuration', () => {

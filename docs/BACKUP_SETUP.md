@@ -20,6 +20,8 @@ so tests never mix with real data.
 3. Replace all the content of `Code.gs` with the content of
    [`apps-script/Code.gs`](../apps-script/Code.gs) from this repository, then
    save (💾 or Ctrl+S). Optionally name the project, e.g. `Pluviomètre`.
+   (`apps-script/appsscript.json` is for reference only: the deployment
+   settings below are what count.)
 
 ## 2. Run `setup` once
 
@@ -61,7 +63,12 @@ the secret.
   tap **Commencer**. If the Sheet already holds readings (a new phone), they
   are brought back at once.
 - **Later**: _Réglages → Sauvegarde en ligne → Configurer_, paste the code,
-  **Enregistrer le code**. Readings already on the phone are sent.
+  **Enregistrer le code**. If the Sheet already holds readings, they are
+  merged in first; then every reading of the phone is sent. Entering the code
+  of another Sheet (e.g. moving from the test Sheet to the real one) sends
+  everything to the new Sheet.
+- **Without network**: the code is kept, and the backup starts as soon as the
+  phone is connected.
 
 Check: record a reading; a row appears in the `readings` tab within seconds,
 and the home screen shows _Sauvegardé en ligne_.
@@ -101,4 +108,7 @@ téléphone_, with a button to bring them back.
   written there.
 
 The Sheet is the reference copy, but the app never reads manual edits back
-except during a restore: do not edit rows by hand.
+except during a restore: do not edit rows by hand. If rows are lost or
+damaged, _File → Version history_ in Google Sheets brings back an earlier
+state; rows removed by hand are also sent again by the phone at its next
+synchronization.

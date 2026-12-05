@@ -19,13 +19,18 @@ import {
   BackupError,
   createBackupClient,
   flushOutbox,
-  mergeRestore,
-  parseBackupReading,
-  parseBackupSettings,
+  reconcile,
+  restoreFromBackup as restoreFromBackupData,
   type BackupConfig,
   type BackupErrorKind,
 } from './backup'
-import { DEFAULT_SETTINGS, DEMO_DB_NAME, Repository, requestPersistentStorage } from './storage'
+import {
+  DEFAULT_SETTINGS,
+  DEMO_DB_NAME,
+  OverlapError,
+  Repository,
+  requestPersistentStorage,
+} from './storage'
 
 /** State of the online backup, for the status shown to the user. */
 export type BackupState = {
@@ -189,97 +194,88 @@ function backupConfig(): BackupConfig | undefined {
 }
 
 function errorKind(error: unknown): BackupErrorKind {
+  if (error instanceof OverlapError) return 'conflict'
   return error instanceof BackupError ? error.kind : 'server'
 }
 
-let syncing: Promise<void> | undefined
-let syncAgain = false
+/** Backup work (send, restore) runs one task at a time, in order. */
+let lock: Promise<unknown> = Promise.resolve()
+function exclusive<T>(task: () => Promise<T>): Promise<T> {
+  const run = lock.then(task, task)
+  lock = run.catch(() => undefined)
+  return run
+}
+
+let queuedSync: Promise<void> | undefined
 
 /**
- * Sends the outbox to the backup. Safe to call often: one run at a time, and
- * a call during a run starts one more run after it.
+ * Sends the outbox, then compares both sides (loss detection, and readings
+ * the backup lacks are queued and sent). Safe to call often: calls made
+ * before a run starts share it; a call during a run queues one more.
  */
-export async function syncBackup(): Promise<void> {
+export function syncBackup(): Promise<void> {
+  queuedSync ??= exclusive(async () => {
+    queuedSync = undefined
+    await runSync()
+  })
+  return queuedSync
+}
+
+async function runSync(): Promise<void> {
   const config = backupConfig()
   if (!config) {
     app.backup = { status: 'off', missingLocally: 0 }
     return
   }
-  if (syncing) {
-    syncAgain = true
-    return syncing
-  }
-  syncing = (async () => {
-    do {
-      syncAgain = false
-      app.backup.status = 'syncing'
-      try {
-        await flushOutbox(repo(), createBackupClient(config))
-        app.backup = { ...app.backup, status: 'idle', error: undefined, lastSyncAt: new Date() }
-      } catch (error) {
-        app.backup = { ...app.backup, status: 'error', error: errorKind(error) }
-        syncAgain = false
-      }
-      await refresh()
-    } while (syncAgain)
-  })()
+  app.backup.status = 'syncing'
   try {
-    await syncing
-  } finally {
-    syncing = undefined
-  }
-}
-
-/** Loss detection: does the backup hold readings this phone does not have? */
-export async function checkBackup(): Promise<void> {
-  const config = backupConfig()
-  if (!config) return
-  try {
-    const { count } = await createBackupClient(config).summary()
-    app.backup.missingLocally = Math.max(0, count - app.readings.length)
+    const client = createBackupClient(config)
+    await flushOutbox(repo(), client)
+    const { missingLocally, requeued } = await reconcile(repo(), client)
+    if (requeued > 0) await flushOutbox(repo(), client)
+    app.backup = { status: 'idle', missingLocally, lastSyncAt: new Date() }
   } catch (error) {
     app.backup = { ...app.backup, status: 'error', error: errorKind(error) }
   }
+  await refresh()
 }
 
 function startBackup(): void {
-  const run = () => void syncBackup().then(checkBackup)
+  const run = () => void syncBackup()
   run()
   addEventListener('online', run)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') run()
   })
   setInterval(() => {
-    if (app.pendingBackup > 0) void syncBackup()
+    if (app.pendingBackup > 0 || app.backup.status === 'error') run()
   }, RETRY_MS)
 }
 
-export type BackupResult = { ok: true; restored: number } | { ok: false; error: BackupErrorKind }
+export type BackupResult =
+  { ok: true; restored: number; waiting?: boolean } | { ok: false; error: BackupErrorKind }
+
+async function restoreWith(config: BackupConfig, preferRemoteSettings: boolean) {
+  const exported = await createBackupClient(config).export()
+  const restored = await restoreFromBackupData(repo(), exported, {
+    preferRemoteSettings,
+    now: toLocalIso(new Date()),
+  })
+  await refresh()
+  return restored
+}
 
 /**
  * Brings the backup back onto this phone, merged with what is already here
- * (most recent version of each reading wins; nothing local is lost).
+ * (most recent version of each reading wins).
  */
 export async function restoreFromBackup(): Promise<BackupResult> {
   const config = backupConfig()
   if (!config) return { ok: false, error: 'not-set-up' }
   try {
-    const exported = await createBackupClient(config).export()
-    const remote = exported.readings.flatMap((r) => parseBackupReading(r) ?? [])
-    const before = app.readings.length
-    const merged = mergeRestore(app.readings, remote, toLocalIso(new Date()))
-    const local = app.settings
-    const settings: Settings = {
-      ...local,
-      ...parseBackupSettings(exported.settings),
-      ...(local.firstName ? { firstName: local.firstName } : {}),
-      backup: config,
-    }
-    await repo().restore({ readings: merged.readings, settings, toSend: merged.toSend })
-    await refresh()
-    app.backup.missingLocally = 0
+    const restored = await exclusive(() => restoreWith(config, false))
     void syncBackup()
-    return { ok: true, restored: Math.max(0, app.readings.length - before) }
+    return { ok: true, restored }
   } catch (error) {
     await refresh()
     return { ok: false, error: errorKind(error) }
@@ -287,21 +283,37 @@ export async function restoreFromBackup(): Promise<BackupResult> {
 }
 
 /**
- * Checks a setup code's backup, then uses it. On a phone without readings,
- * the backup's readings are brought back at once.
+ * Uses a setup code. The backup is checked first (a wrong code is refused);
+ * without network the code is kept and used as soon as possible. When the
+ * backup already holds readings, they are merged in before anything is sent,
+ * so its settings and readings are not overwritten by this phone's.
  */
 export async function configureBackup(config: BackupConfig): Promise<BackupResult> {
   if (app.demo) return { ok: false, error: 'not-set-up' }
-  let count: number
+  const previous = app.settings.backup
+  const changed = previous?.url !== config.url || previous?.secret !== config.secret
+  let remoteCount: number | undefined
   try {
-    count = (await createBackupClient(config).summary()).count
+    remoteCount = (await createBackupClient(config).summary()).ids.length
   } catch (error) {
+    if (errorKind(error) !== 'offline') return { ok: false, error: errorKind(error) }
+  }
+  try {
+    const restored = await exclusive(async () => {
+      await repo().updateSettings({ backup: config })
+      // A new sheet must receive everything, not only what changes from now on.
+      if (changed) await repo().requeue(undefined, true)
+      await refresh()
+      return remoteCount ? restoreWith(config, true) : 0
+    })
+    if (remoteCount === undefined) {
+      app.backup = { ...app.backup, status: 'error', error: 'offline' }
+      return { ok: true, restored: 0, waiting: true }
+    }
+    await syncBackup()
+    return { ok: true, restored }
+  } catch (error) {
+    await refresh()
     return { ok: false, error: errorKind(error) }
   }
-  await repo().updateSettings({ backup: config })
-  await refresh()
-  if (count > 0 && app.readings.length === 0) return restoreFromBackup()
-  await syncBackup()
-  await checkBackup()
-  return { ok: true, restored: 0 }
 }

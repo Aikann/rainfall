@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { loadScript } from '../apps-script/fake-google.ts'
 import { openApp, recordFirstReading } from './helpers.ts'
 
+// The app's service worker would let requests bypass page.route.
+test.use({ serviceWorkers: 'block' })
+
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfy-e2e-test/exec'
 
 /**
@@ -24,11 +27,13 @@ async function fakeBackup(page: Page) {
     script,
     secret,
     offline: false,
+    requests: 0,
     code: (s = secret) =>
       'RAIN1-' + Buffer.from(JSON.stringify({ url: SCRIPT_URL, secret: s })).toString('base64url'),
     readings: () => script.post({ secret, action: 'export' }).readings as { id: string }[],
   }
   await page.route('https://script.google.com/**', async (route) => {
+    server.requests++
     if (server.offline) return route.abort('internetdisconnected')
     const body = script.post(JSON.parse(route.request().postData() ?? '{}'))
     await route.fulfill({
@@ -172,11 +177,45 @@ test('the maintainer page builds a setup code the phone accepts', async ({ page 
   await expect(page.getByTestId('setup-code')).toHaveText(server.code())
 })
 
-test('the demo mode never talks to the backup', async ({ page }) => {
+test('readings recorded before the code is entered are sent to the backup', async ({ page }) => {
   const server = await fakeBackup(page)
   await openApp(page)
+  await recordFirstReading(page, 2)
+
+  await page.goto('/#/backup')
+  await page.getByLabel(/Code de configuration/).fill(server.code())
+  await page.getByRole('button', { name: 'Enregistrer le code' }).click()
+  await expect(page.getByText('Sauvegarde configurée')).toBeVisible()
+  await expect.poll(() => server.readings().length).toBe(1)
+})
+
+test('a code entered without network is kept and used later', async ({ page }) => {
+  const server = await fakeBackup(page)
+  server.offline = true
+  await page.goto('/#/welcome')
+  await page.getByLabel('Votre prénom').fill('Camille')
+  await page.getByLabel(/Code de configuration/).fill(server.code())
+  await page.getByRole('button', { name: 'Commencer' }).click()
+  await expect(page.getByText(/la sauvegarde commencera dès que/)).toBeVisible()
+  await recordFirstReading(page, 1)
+  expect(server.readings()).toHaveLength(0)
+
+  server.offline = false
+  await page.reload()
+  await expect.poll(() => server.readings().length).toBe(1)
+})
+
+test('the demo mode never talks to the backup', async ({ page }) => {
+  const server = await fakeBackup(page)
+  await welcomeWithCode(page, server.code(), server)
+  await expect(status(page)).toHaveText(/Sauvegardé en ligne/)
+  const before = server.requests
+
   await page.goto('/?demo#/backup')
   await expect(status(page)).toHaveText(/Pas de sauvegarde/)
   await expect(page.getByLabel(/Code de configuration/)).toHaveCount(0)
-  expect(server.readings()).toHaveLength(0)
+  await page.goto('/?demo#/')
+  await page.getByRole('button', { name: 'Pas de pluie' }).click()
+  await page.waitForTimeout(1000)
+  expect(server.requests).toBe(before)
 })

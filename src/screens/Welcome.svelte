@@ -37,7 +37,9 @@
         codeError = describeBackupError(result.error)
         return
       }
-      if (result.restored > 0) {
+      if (result.waiting) {
+        notify('Code enregistré : la sauvegarde commencera dès que le téléphone sera connecté')
+      } else if (result.restored > 0) {
         notify(
           result.restored === 1
             ? '1 relevé récupéré depuis la sauvegarde'

@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     app,
-    checkBackup,
     configureBackup,
     notify,
     restoreFromBackup,
@@ -42,16 +41,17 @@
     }
     code = ''
     notify(
-      result.restored > 0
-        ? `Sauvegarde configurée, ${plural(result.restored, '1 relevé récupéré', 'relevés récupérés')}`
-        : 'Sauvegarde configurée',
+      result.waiting
+        ? 'Code enregistré : la sauvegarde commencera dès que le téléphone sera connecté'
+        : result.restored > 0
+          ? `Sauvegarde configurée, ${plural(result.restored, '1 relevé récupéré', 'relevés récupérés')}`
+          : 'Sauvegarde configurée',
     )
   }
 
   async function syncNow() {
     busy = 'sync'
     await syncBackup()
-    await checkBackup()
     busy = undefined
   }
 
@@ -99,7 +99,8 @@
         </p>
       {/if}
       <p class="muted">
-        Les relevés de la sauvegarde sont ajoutés à ceux de ce téléphone. Rien n’est effacé.
+        Les relevés de la sauvegarde sont ajoutés à ceux de ce téléphone. Si deux relevés se
+        chevauchent, celui de la sauvegarde est gardé.
       </p>
       {#if restoreError}<p class="error" role="alert">{restoreError}</p>{/if}
     </Card>

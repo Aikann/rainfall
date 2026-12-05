@@ -4,7 +4,14 @@ import { reading } from '../domain/test-fixtures'
 import { Repository } from '../storage'
 import { BackupError, createBackupClient, type BackupClient } from './client'
 import { decodeSetupCode, encodeSetupCode } from './setup-code'
-import { flushOutbox, mergeRestore, parseBackupReading, parseBackupSettings } from './sync'
+import {
+  flushOutbox,
+  mergeRestore,
+  parseBackupReading,
+  parseBackupSettings,
+  reconcile,
+  restoreFromBackup,
+} from './sync'
 
 const URL_OK = 'https://script.google.com/macros/s/AKfy-example_ID/exec'
 
@@ -33,9 +40,9 @@ describe('backup client', () => {
     vi.fn(async () => new Response(JSON.stringify(body), { status }))
 
   it('posts the secret and the action as plain text JSON', async () => {
-    const fetchFn = answer({ ok: true, count: 3, lastUpdatedAt: '2026-04-02T08:00:00+02:00' })
+    const fetchFn = answer({ ok: true, ids: ['a', 'b', 3] })
     const summary = await createBackupClient(config, fetchFn).summary()
-    expect(summary).toEqual({ count: 3, lastUpdatedAt: '2026-04-02T08:00:00+02:00' })
+    expect(summary).toEqual({ ids: ['a', 'b'] })
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe(URL_OK)
     expect(init.method).toBe('POST')
@@ -98,12 +105,13 @@ describe('sending the outbox', () => {
     opened.push(repo)
     return repo
   }
+  let remoteIds: string[] = []
   const fakeClient = () => {
     const sent = { readings: [] as unknown[], settings: [] as unknown[] }
     const client: BackupClient = {
       upsert: async (readings) => void sent.readings.push(...readings),
       putSettings: async (settings) => void sent.settings.push(settings),
-      summary: async () => ({ count: 0, lastUpdatedAt: null }),
+      summary: async () => ({ ids: [...remoteIds] }),
       export: async () => ({ readings: [], settings: {} }),
     }
     return { client, sent }
@@ -136,6 +144,42 @@ describe('sending the outbox', () => {
     await expect(flushOutbox(repo, client)).rejects.toThrow(BackupError)
     expect(await repo.listOutbox()).toHaveLength(1)
   })
+
+  it('compares ids: readings the backup lacks are queued again, its extra ones counted', async () => {
+    const repo = await openRepo()
+    const a = reading('2026-04-06 08:00', '2026-04-07 08:00', 2)
+    const b = reading('2026-04-07 08:00', '2026-04-08 08:00', 1)
+    await repo.saveReadings([a, b])
+    await repo.acknowledgeOutbox(await repo.listOutbox())
+    remoteIds = [a.id, 'only-in-backup-1', 'only-in-backup-2']
+    expect(await reconcile(repo, fakeClient().client)).toEqual({ missingLocally: 2, requeued: 1 })
+    expect((await repo.listOutbox()).map((e) => e.key)).toEqual([`reading:${b.id}`])
+  })
+
+  it('restores into the device: a new configuration takes the backup settings', async () => {
+    const repo = await openRepo()
+    await repo.updateSettings({ firstName: 'Camille' })
+    const a = reading('2026-04-06 08:00', '2026-04-07 08:00', 2)
+    const added = await restoreFromBackup(
+      repo,
+      { readings: [a, { broken: true }], settings: { textSize: 'x-large', firstName: 'Old' } },
+      { preferRemoteSettings: true, now: '2026-04-10T09:00:00+02:00' },
+    )
+    expect(added).toBe(1)
+    expect(await repo.listReadings()).toEqual([a])
+    expect(await repo.getSettings()).toMatchObject({ firstName: 'Camille', textSize: 'x-large' })
+  })
+
+  it('a normal restore keeps local settings that are waiting to be sent', async () => {
+    const repo = await openRepo()
+    await repo.updateSettings({ firstName: 'Camille', textSize: 'normal' })
+    await restoreFromBackup(
+      repo,
+      { readings: [], settings: { textSize: 'x-large' } },
+      { preferRemoteSettings: false, now: '2026-04-10T09:00:00+02:00' },
+    )
+    expect((await repo.getSettings()).textSize).toBe('normal')
+  })
 })
 
 describe('restoring from the backup', () => {
@@ -152,6 +196,21 @@ describe('restoring from the backup', () => {
     const result = mergeRestore([newerLocal], [a, b], now)
     expect(result.readings).toEqual([newerLocal, b])
     expect(result.toSend).toEqual([newerLocal])
+  })
+
+  it('two overlapping readings both in the backup: the first created stays', () => {
+    const first = reading('2026-04-05 08:00', '2026-04-06 08:00', 1, {
+      id: 'first',
+      createdAt: '2026-04-06T08:00:00+02:00',
+    })
+    const second = reading('2026-04-05 20:00', '2026-04-06 20:00', 2, {
+      id: 'second',
+      createdAt: '2026-04-06T20:00:00+02:00',
+    })
+    const result = mergeRestore([second], [first, second], now)
+    expect(result.readings.find((r) => r.id === 'first')?.deleted).toBe(false)
+    expect(result.readings.find((r) => r.id === 'second')).toMatchObject({ deleted: true })
+    expect(result.toSend.map((r) => r.id)).toEqual(['second'])
   })
 
   it('a reading made on a new phone that overlaps the backup is set aside', () => {

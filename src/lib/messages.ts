@@ -31,5 +31,7 @@ export function describeBackupError(kind: BackupErrorKind): string {
       return 'La sauvegarde en ligne ne répond pas correctement. Vérifiez sa mise en place.'
     case 'server':
       return 'La sauvegarde en ligne a rencontré un problème. Nouvel essai plus tard.'
+    case 'conflict':
+      return 'Des relevés de la sauvegarde se chevauchent avec ceux du téléphone : rien n’a été modifié.'
   }
 }

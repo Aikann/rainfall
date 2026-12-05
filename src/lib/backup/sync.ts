@@ -4,7 +4,7 @@
  */
 import { findOverlappingPairs, toMs, type Reading, type Settings } from '../domain'
 import type { Repository } from '../storage'
-import type { BackupClient } from './client'
+import type { BackupClient, BackupExport } from './client'
 
 /** Readings sent per request: keeps each Apps Script call short. */
 const BATCH = 200
@@ -83,15 +83,16 @@ export async function flushOutbox(repo: Repository, client: BackupClient): Promi
 export type MergeResult = {
   /** Everything to keep on the device. */
   readings: Reading[]
-  /** Local readings missing from the backup or newer there: to send again. */
+  /** Readings the backup lacks or holds in an older version: to send again. */
   toSend: Reading[]
 }
 
 /**
  * Merges the backup into the local readings: for each id the most recently
- * updated version wins. A local-only reading that overlaps a reading of the
- * backup (recorded on a new phone before restoring) is deleted, so that the
- * result never breaks rule 1; it stays in the data, marked deleted.
+ * updated version wins. Overlapping readings cannot both stay (rule 1): a
+ * reading only on this phone gives way to the backup's; between two readings
+ * both in the backup, the one created first stays. The other is marked
+ * deleted — still in the data — and sent again.
  */
 export function mergeRestore(
   local: readonly Reading[],
@@ -100,21 +101,79 @@ export function mergeRestore(
 ): MergeResult {
   const merged = new Map(remote.map((r) => [r.id, r]))
   const remoteIds = new Set(merged.keys())
-  const toSend: Reading[] = []
+  const toSend = new Map<string, Reading>()
   for (const r of local) {
     const theirs = merged.get(r.id)
     if (!theirs || toMs(r.updatedAt) > toMs(theirs.updatedAt)) {
       merged.set(r.id, r)
-      toSend.push(r)
+      toSend.set(r.id, r)
     }
   }
-  for (const [a, b] of findOverlappingPairs([...merged.values()])) {
-    const loser = !remoteIds.has(a.id) ? a : !remoteIds.has(b.id) ? b : undefined
-    if (!loser) continue
-    const deleted = { ...loser, deleted: true, updatedAt: now }
-    merged.set(loser.id, deleted)
-    const i = toSend.findIndex((r) => r.id === loser.id)
-    if (i >= 0) toSend[i] = deleted
+  const setAside = (r: Reading) => {
+    const deleted = { ...r, deleted: true, updatedAt: now }
+    merged.set(r.id, deleted)
+    toSend.set(r.id, deleted)
   }
-  return { readings: [...merged.values()], toSend }
+  // Each pass sets one reading of a pair aside; repeat until no pair is left.
+  for (let pairs = findOverlappingPairs([...merged.values()]); pairs.length > 0;) {
+    const [a, b] = pairs[0]
+    const aRemote = remoteIds.has(a.id)
+    const bRemote = remoteIds.has(b.id)
+    if (aRemote !== bRemote) setAside(aRemote ? b : a)
+    else setAside(toMs(a.createdAt) <= toMs(b.createdAt) ? b : a)
+    pairs = findOverlappingPairs([...merged.values()])
+  }
+  return { readings: [...merged.values()], toSend: [...toSend.values()] }
+}
+
+/**
+ * Brings the backup onto the device (see `mergeRestore`), in one local
+ * transaction. Settings: the backup's win on a new configuration
+ * (`preferRemoteSettings`) or when no local change is waiting; the first
+ * name typed on this phone and the backup configuration are always kept.
+ * Returns the number of readings the device did not have.
+ */
+export async function restoreFromBackup(
+  repo: Repository,
+  exported: BackupExport,
+  options: { preferRemoteSettings: boolean; now: string },
+): Promise<number> {
+  const remote = exported.readings.flatMap((r) => parseBackupReading(r) ?? [])
+  const remoteSettings = parseBackupSettings(exported.settings)
+  let added = 0
+  await repo.restore((local) => {
+    const known = new Set(local.readings.map((r) => r.id))
+    added = remote.filter((r) => !known.has(r.id) && !r.deleted).length
+    const merged = mergeRestore(local.readings, remote, options.now)
+    const useRemote = options.preferRemoteSettings || !local.settingsPending
+    const settings: Settings = {
+      ...local.settings,
+      ...(useRemote ? remoteSettings : {}),
+      ...(local.settings.firstName ? { firstName: local.settings.firstName } : {}),
+      backup: local.settings.backup,
+    }
+    return { ...merged, settings }
+  })
+  return added
+}
+
+/**
+ * After a successful send: compares the ids on both sides. Readings the
+ * backup lacks (another sheet, rows removed by hand) are queued again;
+ * returns how many readings the backup has that the device lacks.
+ */
+export async function reconcile(
+  repo: Repository,
+  client: BackupClient,
+): Promise<{ missingLocally: number; requeued: number }> {
+  const { ids } = await client.summary()
+  const remote = new Set(ids)
+  const local = await repo.listReadings()
+  const localIds = new Set(local.map((r) => r.id))
+  const lacking = local.filter((r) => !remote.has(r.id)).map((r) => r.id)
+  if (lacking.length > 0) await repo.requeue(lacking)
+  return {
+    missingLocally: ids.filter((id) => !localIds.has(id)).length,
+    requeued: lacking.length,
+  }
 }

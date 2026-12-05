@@ -8,10 +8,20 @@ import type { Reading, Settings } from '../domain'
 export const DB_NAME = 'rainfall'
 export const DB_VERSION = 1
 
-/** A change waiting to be sent to the online backup (step 6). */
+/**
+ * A change waiting to be sent to the online backup (step 6). `token` is new
+ * at every enqueue: an entry is acknowledged only if it was not queued again
+ * while it was being sent (timestamps alone are not precise enough).
+ */
 export type OutboxEntry =
-  | { key: `reading:${string}`; type: 'reading'; readingId: string; queuedAt: string }
-  | { key: 'settings'; type: 'settings'; queuedAt: string }
+  | {
+      key: `reading:${string}`
+      type: 'reading'
+      readingId: string
+      queuedAt: string
+      token?: string
+    }
+  | { key: 'settings'; type: 'settings'; queuedAt: string; token?: string }
 
 export interface RainfallDB extends DBSchema {
   /** Every reading, deleted ones included (soft delete), keyed by id. */

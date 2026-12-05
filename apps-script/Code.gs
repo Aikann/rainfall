@@ -70,7 +70,7 @@ function doPost(e) {
     return reply_({ ok: false, error: 'unauthorized' })
   }
   var lock = LockService.getScriptLock()
-  lock.waitLock(20000)
+  if (!lock.tryLock(20000)) return reply_({ ok: false, error: 'busy' })
   try {
     return reply_(handle_(request))
   } catch (error) {
@@ -119,11 +119,23 @@ function readingToRow_(r) {
     String(r.kind),
     r.snow ? 'true' : 'false',
     r.snowDepthCm === undefined || r.snowDepthCm === null ? '' : Number(r.snowDepthCm),
-    r.comment ? String(r.comment) : '',
+    r.comment ? asText_(String(r.comment)) : '',
     String(r.createdAt),
     String(r.updatedAt),
     r.deleted ? 'true' : 'false',
   ]
+}
+
+/**
+ * Free text starting with = + - or @ would be read by Sheets as a formula:
+ * a leading apostrophe keeps it as text (Sheets hides it).
+ */
+function asText_(text) {
+  return /^[=+\-@]/.test(text) ? "'" + text : text
+}
+
+function fromText_(text) {
+  return /^'[=+\-@]/.test(text) ? text.slice(1) : text
 }
 
 function rowToReading_(row) {
@@ -139,7 +151,7 @@ function rowToReading_(row) {
     deleted: String(row[10]) === 'true',
   }
   if (row[6] !== '' && row[6] !== null) reading.snowDepthCm = Number(row[6])
-  if (row[7] !== '' && row[7] !== null) reading.comment = String(row[7])
+  if (row[7] !== '' && row[7] !== null) reading.comment = fromText_(String(row[7]))
   return reading
 }
 
@@ -217,13 +229,14 @@ function readSettings_(sheet) {
   return settings
 }
 
+/** The id of every row (deleted readings included), to compare with the device. */
 function summary_(sheet) {
-  var readings = readAll_(sheet)
-  var lastUpdatedAt = null
-  for (var i = 0; i < readings.length; i++) {
-    if (lastUpdatedAt === null || readings[i].updatedAt > lastUpdatedAt) {
-      lastUpdatedAt = readings[i].updatedAt
-    }
-  }
-  return { ok: true, count: readings.length, lastUpdatedAt: lastUpdatedAt }
+  var ids = dataRows_(sheet)
+    .map(function (row) {
+      return String(row[0])
+    })
+    .filter(function (id) {
+      return id !== ''
+    })
+  return { ok: true, ids: ids }
 }

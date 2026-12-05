@@ -44,7 +44,11 @@ class FakeSheet {
       },
       getValues() {
         return Array.from({ length: rows }, (_, i) =>
-          Array.from({ length: cols }, (_, j) => cells[row - 1 + i]?.[col - 1 + j] ?? ''),
+          Array.from({ length: cols }, (_, j) => {
+            const v = cells[row - 1 + i]?.[col - 1 + j] ?? ''
+            // Like Sheets: the apostrophe forcing text is not part of the value.
+            return typeof v === 'string' && v.startsWith("'") ? v.slice(1) : v
+          }),
         )
       },
       clearContent() {
@@ -79,7 +83,9 @@ export function loadScript() {
         setProperty: (k: string, v: string) => properties.set(k, v),
       }),
     },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    LockService: {
+      getScriptLock: () => ({ tryLock: () => api.lockFree, releaseLock() {} }),
+    },
     ContentService: {
       MimeType: { JSON: 'json' },
       createTextOutput: (text: string) => ({ text, setMimeType: () => ({ text }) }),
@@ -93,5 +99,6 @@ export function loadScript() {
     JSON.parse(
       (fn('doPost')({ postData: { contents: JSON.stringify(body) } }) as { text: string }).text,
     )
-  return { sheets, properties, logs, setup: fn('setup'), post }
+  const api = { sheets, properties, logs, setup: fn('setup'), post, lockFree: true }
+  return api
 }
