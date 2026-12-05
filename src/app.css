@@ -1,14 +1,59 @@
+/*
+ * Design tokens. Every text and control size is in rem: the root font size
+ * (set by the text-size setting through `data-text-size` on <html>) scales
+ * the whole interface. 1rem = 20px at the default "large" size.
+ */
 :root {
+  /* Colours */
   --color-bg: #f4f7fb;
   --color-surface: #ffffff;
   --color-text: #0f1b2d;
-  --color-text-muted: #3d4b5e;
+  --color-text-muted: #3d4b5e; /* 8.9:1 on white, 8.3:1 on the background, 7:1 on the track */
   --color-primary: #0b4fa8;
+  --color-primary-dark: #083b7e;
+  --color-primary-tint: #dce8f8;
+  --color-comparison: #e8833a; /* previous year, bars only */
+  --color-comparison-text: #b4500a; /* previous year, text */
   --color-success: #1e6b3a;
   --color-warning: #b4500a;
   --color-border: #c9d4e3;
+  --color-border-strong: #6b7f99; /* input outlines, >= 3:1 on white */
+  --color-track: #dde5ef;
+  --color-multi-day: #9db8dc;
+  --color-on-primary: #ffffff;
+
+  /* Typography */
   --font-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --text-small: 0.8rem; /* 16px: tab labels, footnotes */
+  --text-secondary: 0.9rem; /* 18px: secondary labels */
+  --text-base: 1rem; /* 20px */
+  --text-lead: 1.1rem; /* 22px */
+  --text-title-sm: 1.2rem; /* 24px */
+  --text-button: 1.4rem; /* 28px */
+  --text-title: 1.6rem; /* 32px */
+  --text-title-lg: 1.8rem; /* 36px */
+  --text-figure: 3.2rem; /* 64px */
+
+  /* Sizes */
+  --touch-min: 44px; /* never scaled down */
+  --size-button: 4rem; /* 80px primary button */
+  --size-button-secondary: 3.4rem; /* 68px secondary button */
+  --size-choice: 2.8rem; /* 56px segmented choice */
+  --size-segment: 2.4rem; /* 48px segmented tab */
+  --size-icon-button: 2.6rem; /* 52px round icon button */
+  --size-stepper: 3.2rem; /* 64px stepper button */
+
+  /* Shapes */
   --radius-card: 20px;
+  --radius-button: 20px;
+  --radius-control: 14px;
+  --radius-tag: 8px;
+  --shadow-card: 0 1px 3px rgba(15, 27, 45, 0.12);
+  --focus-ring: 0 0 0 3px var(--color-bg), 0 0 0 6px var(--color-primary);
+
+  /* Layout */
+  --page-padding: 20px;
+  --page-max-width: 560px;
 
   font-family: var(--font-body);
   font-size: 20px;
@@ -16,6 +61,19 @@
   color: var(--color-text);
   background: var(--color-bg);
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+:root[data-text-size='normal'] {
+  font-size: 17px;
+}
+
+:root[data-text-size='large'] {
+  font-size: 20px;
+}
+
+:root[data-text-size='x-large'] {
+  font-size: 24px;
 }
 
 * {
@@ -25,6 +83,50 @@
 body {
   margin: 0;
   min-height: 100dvh;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+  /* The bottom inset is handled by the tab bar or the page itself. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--color-primary);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+/* Headings focused by the router after navigation need no ring. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
