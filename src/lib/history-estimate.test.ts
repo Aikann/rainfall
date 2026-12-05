@@ -11,11 +11,13 @@ import {
 } from './history-estimate'
 
 describe('history estimate', () => {
-  it('asks for the days up to today, from 2022 on', () => {
+  it('asks for the days up to yesterday, from 2022 on', () => {
     expect(estimateRange('2026-11-01', '2026-11-30', '2026-11-20')).toEqual({
       from: '2026-11-01',
-      to: '2026-11-20',
+      to: '2026-11-19',
     })
+    // On the 1st, the month has no finished day yet.
+    expect(estimateRange('2026-11-01', '2026-11-30', '2026-11-01')).toBeNull()
     expect(estimateRange('2025-01-01', '2025-12-31', '2026-11-20')).toEqual({
       from: '2025-01-01',
       to: '2025-12-31',

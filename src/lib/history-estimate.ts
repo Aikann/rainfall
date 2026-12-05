@@ -3,6 +3,7 @@
  * what to draw and the French sentences. Pure, for testing.
  */
 import {
+  addDays,
   daysBetween,
   type DailyRain,
   type DayKey,
@@ -18,12 +19,14 @@ export const ESTIMATE_LABEL = 'Open-Meteo (estimation)'
 export type DayRange = { from: DayKey; to: DayKey }
 
 /**
- * The days of `from`–`to` that have an estimate: up to today (no forecast in
- * the history) and not before the start of the archive. `null` when none.
+ * The days of `from`–`to` that have an estimate: up to yesterday (today is
+ * not over, and its reading usually comes tomorrow morning) and not before
+ * the start of the archive. `null` when none.
  */
 export function estimateRange(from: DayKey, to: DayKey, today: DayKey): DayRange | null {
   const start = from < HISTORY_START ? HISTORY_START : from
-  const end = to > today ? today : to
+  const yesterday = addDays(today, -1)
+  const end = to > yesterday ? yesterday : to
   return start <= end ? { from: start, to: end } : null
 }
 

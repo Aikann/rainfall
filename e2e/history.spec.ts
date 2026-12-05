@@ -183,15 +183,15 @@ test.describe('compared with Open-Meteo', () => {
   }) => {
     const card = page.getByTestId('estimate-card')
     await expect(card).toContainText('Open-Meteo (estimation) chez vous')
-    // 1 to 20 November.
-    await expect(card).toContainText(`${20 * DAILY_MM} mm à ce jour`)
+    // 1 to 19 November: today is not over.
+    await expect(card).toContainText(`${19 * DAILY_MM} mm à ce jour`)
     const comparison = card.getByText(/^Sur vos \d+ jours relevés : vous [\d,\s]+ mm/)
     await expect(comparison).toBeVisible()
     const read = Number((await comparison.innerText()).match(/Sur vos (\d+) jours/)![1])
     await expect(comparison).toContainText(`Open-Meteo ${read * DAILY_MM} mm`)
 
     // A grey bar beside each day so far, read or not.
-    await expect(page.locator('[data-series="estimate"]')).toHaveCount(20)
+    await expect(page.locator('[data-series="estimate"]')).toHaveCount(19)
     await expect(
       page.locator('th[scope="col"]', { hasText: 'Open-Meteo (estimation)' }),
     ).toBeAttached()
@@ -199,9 +199,9 @@ test.describe('compared with Open-Meteo', () => {
 
   test('the year shows the estimate of each month as a mark', async ({ page }) => {
     await page.locator('label', { hasText: 'Année' }).click()
-    // 324 days from 1 January to 20 November.
+    // 323 days from 1 January to 19 November.
     await expect(page.getByTestId('year-estimate')).toHaveText(
-      `Open-Meteo (estimation) : ${324 * DAILY_MM} mm à ce jour`,
+      `Open-Meteo (estimation) : ${323 * DAILY_MM} mm à ce jour`,
     )
     // January to November.
     await expect(page.locator('.mark[data-series="estimate"]')).toHaveCount(11)
