@@ -170,7 +170,11 @@ test.describe('compared with Open-Meteo', () => {
     await page.clock.setFixedTime(NOW)
     await page.route(
       (url) => url.hostname.endsWith('open-meteo.com'),
-      (route) => route.fulfill({ json: daily(new URL(route.request().url())) }),
+      (route) =>
+        route.fulfill({
+          json: daily(new URL(route.request().url())),
+          headers: { 'Access-Control-Allow-Origin': '*' },
+        }),
     )
     await page.goto('/?demo#/history')
     // The demo readings are stored: the database is ready to take the home town.
@@ -184,7 +188,9 @@ test.describe('compared with Open-Meteo', () => {
     const card = page.getByTestId('estimate-card')
     await expect(card).toContainText('Open-Meteo (estimation) chez vous')
     // 1 to 19 November: today is not over.
-    await expect(card).toContainText(`${19 * DAILY_MM} mm à ce jour`)
+    await expect(card.locator('.figure')).toHaveText(
+      new RegExp(`\\b${19 * DAILY_MM} mm\\sà ce jour`),
+    )
     const comparison = card.getByText(/^Sur vos \d+ jours relevés : vous [\d,\s]+ mm/)
     await expect(comparison).toBeVisible()
     const read = Number((await comparison.innerText()).match(/Sur vos (\d+) jours/)![1])

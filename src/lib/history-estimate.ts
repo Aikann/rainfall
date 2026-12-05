@@ -49,15 +49,22 @@ export type EstimateStatus = 'loading' | 'ready' | 'unavailable'
 /**
  * What to show. Days kept from an earlier visit show even when Open-Meteo
  * cannot be reached, but only if they cover the whole period: a partial
- * total would look like a dry spell.
+ * total would look like a dry spell. While the missing days are being
+ * fetched, it is loading.
  */
 export function estimateStatus(
-  request: { status: 'loading' | 'ready' | 'error'; error?: WeatherErrorKind },
+  request: {
+    status: 'loading' | 'ready' | 'error'
+    error?: WeatherErrorKind
+    fetching?: boolean
+  },
   complete: boolean,
 ): EstimateStatus {
   if (request.status === 'loading') return 'loading'
-  if (request.status === 'error' || (request.error && !complete)) return 'unavailable'
-  return 'ready'
+  if (complete) return request.status === 'error' ? 'unavailable' : 'ready'
+  if (request.status === 'error' || request.error) return 'unavailable'
+  // Once fetched, a day Open-Meteo has no value for simply shows no estimate.
+  return request.fetching ? 'loading' : 'ready'
 }
 
 /** The quiet line shown instead of the estimate. */
