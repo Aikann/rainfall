@@ -1,0 +1,128 @@
+/**
+ * Open-Meteo client: town search and daily rain estimates. Free, no key,
+ * CORS-enabled. Only coordinates and a town name typed by the user are sent.
+ *
+ * - Past days come from the "historical forecast" API: the high-resolution
+ *   models' archived forecasts, the closest thing to what fell locally.
+ * - Recent days and the forecast come from the forecast API.
+ */
+import type { DailyRain, DayKey, Place } from '../domain'
+
+const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search'
+const FORECAST = 'https://api.open-meteo.com/v1/forecast'
+const HISTORICAL = 'https://historical-forecast-api.open-meteo.com/v1/forecast'
+const TIMEZONE = 'Europe/Paris'
+/** The historical API starts in 2022. */
+export const HISTORY_START: DayKey = '2022-01-01'
+/** Days covered by the forecast, today included. */
+export const FORECAST_DAYS = 6
+
+export type WeatherErrorKind = 'offline' | 'server'
+
+export class WeatherError extends Error {
+  readonly kind: WeatherErrorKind
+
+  constructor(kind: WeatherErrorKind) {
+    super(kind === 'offline' ? 'Open-Meteo is unreachable' : 'Open-Meteo answered with an error')
+    this.kind = kind
+  }
+}
+
+type Fetch = (input: string) => Promise<Response>
+
+export type WeatherClient = {
+  searchPlaces(query: string): Promise<Place[]>
+  /** Estimates from `from` to `to` (both in the past). */
+  history(place: Place, from: DayKey, to: DayKey): Promise<DailyRain>
+  /** The last `pastDays` days, today and the forecast. */
+  recentAndForecast(place: Place, pastDays: number): Promise<DailyRain>
+}
+
+export function createWeatherClient(fetchFn: Fetch = (url) => fetch(url)): WeatherClient {
+  async function getJson(url: string): Promise<unknown> {
+    let response: Response
+    try {
+      response = await fetchFn(url)
+    } catch {
+      throw new WeatherError('offline')
+    }
+    if (!response.ok) throw new WeatherError('server')
+    try {
+      return await response.json()
+    } catch {
+      throw new WeatherError('server')
+    }
+  }
+
+  const coordinates = (place: Place) =>
+    `latitude=${place.latitude}&longitude=${place.longitude}&daily=precipitation_sum&timezone=${encodeURIComponent(TIMEZONE)}`
+
+  return {
+    async searchPlaces(query) {
+      const name = query.trim()
+      if (name.length < 2) return []
+      return parsePlaces(
+        await getJson(
+          `${GEOCODING}?name=${encodeURIComponent(name)}&count=10&language=fr&format=json`,
+        ),
+      )
+    },
+    async history(place, from, to) {
+      return parseDaily(
+        await getJson(`${HISTORICAL}?${coordinates(place)}&start_date=${from}&end_date=${to}`),
+      )
+    },
+    async recentAndForecast(place, pastDays) {
+      return parseDaily(
+        await getJson(
+          `${FORECAST}?${coordinates(place)}&past_days=${pastDays}&forecast_days=${FORECAST_DAYS}`,
+        ),
+      )
+    },
+  }
+}
+
+type GeocodingResult = {
+  name?: unknown
+  latitude?: unknown
+  longitude?: unknown
+  feature_code?: unknown
+  country_code?: unknown
+  country?: unknown
+  admin1?: unknown
+  admin2?: unknown
+}
+
+const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : undefined)
+
+/** Towns and villages only (no countries or regions), with where they are. */
+export function parsePlaces(json: unknown): Place[] {
+  const results = (json as { results?: GeocodingResult[] } | null)?.results
+  if (!Array.isArray(results)) return []
+  return results.flatMap((r) => {
+    const name = text(r.name)
+    const code = text(r.feature_code)
+    if (!name || typeof r.latitude !== 'number' || typeof r.longitude !== 'number') return []
+    if (code && !code.startsWith('PPL')) return []
+    const parts = [text(r.admin2), text(r.admin1)]
+    if (r.country_code !== 'FR') parts.push(text(r.country))
+    const region = [...new Set(parts.filter((p) => p && p !== name))].join(', ')
+    return [{ name, region: region || undefined, latitude: r.latitude, longitude: r.longitude }]
+  })
+}
+
+/** `{ daily: { time: [...], precipitation_sum: [...] } }` → day → mm (nulls left out). */
+export function parseDaily(json: unknown): DailyRain {
+  const daily = (json as { daily?: { time?: unknown; precipitation_sum?: unknown } } | null)?.daily
+  const days = daily?.time
+  const amounts = daily?.precipitation_sum
+  if (!Array.isArray(days) || !Array.isArray(amounts)) throw new WeatherError('server')
+  const rain: Record<DayKey, number> = {}
+  days.forEach((day, i) => {
+    const mm = amounts[i]
+    if (typeof day === 'string' && typeof mm === 'number' && mm >= 0) {
+      rain[day] = Math.round(mm * 10) / 10
+    }
+  })
+  return rain
+}

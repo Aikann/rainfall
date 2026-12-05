@@ -2,7 +2,7 @@
  * Backup synchronization, independent of Svelte: sends the outbox, merges a
  * restore. The device is the working copy, the sheet the reference copy.
  */
-import { findOverlappingPairs, toMs, type Reading, type Settings } from '../domain'
+import { findOverlappingPairs, toMs, type Place, type Reading, type Settings } from '../domain'
 import type { Repository } from '../storage'
 import type { BackupClient, BackupExport } from './client'
 
@@ -49,11 +49,24 @@ export function parseBackupSettings(value: Record<string, unknown>): Partial<Set
   if (typeof value.textSize === 'string' && TEXT_SIZES.includes(value.textSize)) {
     settings.textSize = value.textSize as Settings['textSize']
   }
-  const location = value.location as Record<string, unknown> | undefined
-  if (location && typeof location.latitude === 'number' && typeof location.longitude === 'number') {
-    settings.location = { latitude: location.latitude, longitude: location.longitude }
+  const location = parsePlace(value.location)
+  if (location) settings.location = location
+  if (Array.isArray(value.favoritePlaces)) {
+    settings.favoritePlaces = value.favoritePlaces.flatMap((p) => {
+      const place = parsePlace(p)
+      return place ? [place] : []
+    })
   }
   return settings
+}
+
+function parsePlace(value: unknown): Place | undefined {
+  const p = value as Record<string, unknown> | null | undefined
+  if (!p || typeof p.latitude !== 'number' || typeof p.longitude !== 'number') return undefined
+  const place: Place = { latitude: p.latitude, longitude: p.longitude }
+  if (typeof p.name === 'string' && p.name !== '') place.name = p.name
+  if (typeof p.region === 'string' && p.region !== '') place.region = p.region
+  return place
 }
 
 /**

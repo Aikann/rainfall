@@ -51,8 +51,20 @@ export type Settings = {
   textSize: 'normal' | 'large' | 'x-large'
   /** From the setup code. */
   backup?: { url: string; secret: string }
-  /** Phase 2. */
-  location?: { latitude: number; longitude: number }
+  /** The home's town, for the Open-Meteo comparison (chosen by name). */
+  location?: Place
+  /** Towns kept in « Ailleurs », in the order they were added. */
+  favoritePlaces?: Place[]
+}
+
+/** A town found with the Open-Meteo geocoding search. */
+export type Place = {
+  /** Town name, e.g. `Brest`; absent for an old location saved as bare coordinates. */
+  name?: string
+  /** Where it is, to tell namesakes apart, e.g. `Finistère, Bretagne`. */
+  region?: string
+  latitude: number
+  longitude: number
 }
 
 /** Default rainy-day threshold, in millimetres. */

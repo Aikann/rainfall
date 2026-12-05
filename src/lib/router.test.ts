@@ -90,6 +90,44 @@ describe('tabOf', () => {
   })
 })
 
+describe('Open-Meteo routes', () => {
+  it('opens the towns, a town and the searches', () => {
+    expect(parseRoute('#/elsewhere')).toEqual({ name: 'elsewhere' })
+    expect(parseRoute('#/elsewhere/add')).toEqual({ name: 'add-place' })
+    expect(parseRoute('#/settings/home')).toEqual({ name: 'home-place' })
+    const brest = {
+      name: 'Brest',
+      region: 'Finistère, Bretagne',
+      latitude: 48.39,
+      longitude: -4.49,
+    }
+    expect(routeHref({ name: 'place', place: brest })).toBe(
+      '#/elsewhere/48.39,-4.49/Brest/Finist%C3%A8re%2C%20Bretagne',
+    )
+    expect(parseRoute(routeHref({ name: 'place', place: brest }))).toEqual({
+      name: 'place',
+      place: brest,
+    })
+    expect(parseRoute('#/elsewhere/48.39,-4.49')).toEqual({
+      name: 'place',
+      place: { latitude: 48.39, longitude: -4.49 },
+    })
+  })
+
+  it('refuses malformed towns', () => {
+    expect(parseRoute('#/elsewhere/brest')).toEqual({ name: 'home' })
+    expect(parseRoute('#/elsewhere/95,2')).toEqual({ name: 'home' })
+    expect(parseRoute('#/elsewhere/48,2/a/b/c')).toEqual({ name: 'home' })
+  })
+
+  it('keeps the Ailleurs tab on its screens', () => {
+    expect(tabOf({ name: 'elsewhere' })).toBe('elsewhere')
+    expect(tabOf({ name: 'add-place' })).toBe('elsewhere')
+    expect(tabOf({ name: 'place', place: { latitude: 1, longitude: 2 } })).toBe('elsewhere')
+    expect(tabOf({ name: 'home-place' })).toBeNull()
+  })
+})
+
 describe('sameRoute', () => {
   it('compares screen and view', () => {
     expect(sameRoute({ name: 'home' }, { name: 'home' })).toBe(true)

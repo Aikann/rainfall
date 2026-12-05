@@ -24,7 +24,7 @@ var READING_COLUMNS = [
 ]
 var SETTINGS_COLUMNS = ['key', 'value']
 /** Settings copied to the sheet (the backup configuration itself never is). */
-var SETTINGS_KEYS = ['firstName', 'rainyDayThresholdMm', 'textSize', 'location']
+var SETTINGS_KEYS = ['firstName', 'rainyDayThresholdMm', 'textSize', 'location', 'favoritePlaces']
 
 /**
  * Creates the two sheets with their headers and a secret, if missing.

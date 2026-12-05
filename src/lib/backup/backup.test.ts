@@ -94,6 +94,25 @@ describe('reading and settings from the backup', () => {
       }),
     ).toEqual({ firstName: 'Camille', rainyDayThresholdMm: 0.5 })
   })
+
+  it('restores the home town and the favourite towns', () => {
+    expect(
+      parseBackupSettings({
+        location: { name: 'Brest', region: 'Finistère', latitude: 48.39, longitude: -4.49 },
+        favoritePlaces: [
+          { name: 'Lyon', latitude: 45.75, longitude: 4.85 },
+          { name: 'Nulle part' },
+        ],
+      }),
+    ).toEqual({
+      location: { name: 'Brest', region: 'Finistère', latitude: 48.39, longitude: -4.49 },
+      favoritePlaces: [{ name: 'Lyon', latitude: 45.75, longitude: 4.85 }],
+    })
+    // A location saved before towns had names is still valid.
+    expect(parseBackupSettings({ location: { latitude: 48.39, longitude: -4.49 } })).toEqual({
+      location: { latitude: 48.39, longitude: -4.49 },
+    })
+  })
 })
 
 describe('sending the outbox', () => {
