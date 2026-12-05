@@ -59,6 +59,7 @@
         aria-invalid={missingName}
         aria-describedby={missingName ? 'settings-name-error' : 'settings-name-hint'}
         bind:value={firstName}
+        oninput={() => (missingName = false)}
       />
       {#if missingName}
         <p id="settings-name-error" class="error" role="alert">Indiquez un prénom.</p>

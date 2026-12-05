@@ -14,7 +14,9 @@
   onclick={() => void updateSettings({ showEstimates: !shown })}
 >
   <span class="track" aria-hidden="true"><span class="thumb"></span></span>
-  <span>Open-Meteo sur le graphique</span>
+  <span class="label">Open-Meteo sur le graphique</span>
+  <!-- Also said in words: colour and position alone are hard to read up close. -->
+  <span class="state" aria-hidden="true">{shown ? 'Oui' : 'Non'}</span>
 </button>
 
 <style>
@@ -34,6 +36,15 @@
     text-align: left;
     cursor: pointer;
     touch-action: manipulation;
+  }
+
+  .label {
+    flex: 1;
+  }
+
+  .state {
+    flex: none;
+    font-weight: 700;
   }
 
   .track {
