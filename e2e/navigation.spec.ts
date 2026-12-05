@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openApp } from './helpers.ts'
 
 const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Navigation principale' })
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name })
 
 test('navigates between the tabs', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   const tabs = tabBar(page)
   await expect(tabs.getByRole('link', { name: 'Accueil' })).toHaveAttribute('aria-current', 'page')
 
@@ -31,7 +32,7 @@ test('navigates between the tabs', async ({ page }) => {
 })
 
 test('switches the history between month and year', async ({ page }) => {
-  await page.goto('/#/history')
+  await openApp(page, '/#/history')
   const month = page.getByRole('radio', { name: 'Mois' })
   const year = page.getByRole('radio', { name: 'Année' })
   await expect(month).toBeChecked()
@@ -47,7 +48,7 @@ test('switches the history between month and year', async ({ page }) => {
 })
 
 test('opens the settings from the home screen and comes back', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('link', { name: 'Réglages' }).click()
   await expect(page).toHaveURL(/#\/settings$/)
   await expect(heading(page, 'Réglages')).toBeVisible()
@@ -58,7 +59,7 @@ test('opens the settings from the home screen and comes back', async ({ page }) 
 })
 
 test('opens a new reading and cancels it', async ({ page }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.getByRole('link', { name: 'Nouveau relevé' }).click()
   await expect(page).toHaveURL(/#\/new$/)
   await expect(heading(page, 'Nouveau relevé')).toBeVisible()
@@ -69,7 +70,7 @@ test('opens a new reading and cancels it', async ({ page }) => {
 })
 
 test('sends unknown addresses to the home screen', async ({ page }) => {
-  await page.goto('/#/nowhere')
+  await openApp(page, '/#/nowhere')
   await expect(heading(page, 'Bonjour')).toBeVisible()
 })
 

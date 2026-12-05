@@ -12,6 +12,8 @@ describe('parseRoute', () => {
     expect(parseRoute('#/welcome')).toEqual({ name: 'welcome' })
     expect(parseRoute('#/new')).toEqual({ name: 'new' })
     expect(parseRoute('#/readings')).toEqual({ name: 'readings' })
+    expect(parseRoute('#/readings/abc-123')).toEqual({ name: 'edit', id: 'abc-123' })
+    expect(parseRoute('#/readings/abc/extra')).toEqual({ name: 'home' })
     expect(parseRoute('#/settings')).toEqual({ name: 'settings' })
   })
 
@@ -44,6 +46,7 @@ describe('routeHref', () => {
     { name: 'history', view: 'month' },
     { name: 'history', view: 'year' },
     { name: 'readings' },
+    { name: 'edit', id: 'abc-123' },
     { name: 'settings' },
   ]
 

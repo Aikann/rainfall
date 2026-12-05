@@ -2,8 +2,10 @@
   import { tick } from 'svelte'
   import { app, initApp } from './lib/app-store.svelte'
   import { detectDisplayMode } from './lib/display-mode'
-  import { parseRoute, tabOf } from './lib/router'
+  import { hrefs, parseRoute, tabOf } from './lib/router'
   import TabBar from './lib/ui/TabBar.svelte'
+  import Toast from './lib/ui/Toast.svelte'
+  import EditReading from './screens/EditReading.svelte'
   import History from './screens/History.svelte'
   import Home from './screens/Home.svelte'
   import NewReading from './screens/NewReading.svelte'
@@ -24,6 +26,13 @@
   // The root font size follows the text-size setting (see app.css).
   $effect(() => {
     document.documentElement.dataset.textSize = app.settings.textSize
+  })
+
+  // First launch: nobody has said their first name yet.
+  $effect(() => {
+    if (app.ready && !app.storageError && !app.settings.firstName && route.name !== 'welcome') {
+      location.replace(hrefs.welcome)
+    }
   })
 
   async function onhashchange() {
@@ -55,6 +64,8 @@
       <History view={route.view} />
     {:else if route.name === 'readings'}
       <Readings />
+    {:else if route.name === 'edit'}
+      {#key route.id}<EditReading id={route.id} />{/key}
     {:else if route.name === 'settings'}
       <Settings {displayMode} {online} />
     {:else}
@@ -65,6 +76,7 @@
   {#if app.ready && tab !== null}
     <TabBar active={tab} />
   {/if}
+  <Toast aboveTabs={tab !== null} />
 </div>
 
 <style>

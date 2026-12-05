@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { openApp } from './helpers.ts'
 
 test('the text size survives a reload', async ({ page }) => {
-  await page.goto('/#/settings')
+  await openApp(page, '/#/settings')
   await page
     .locator('label')
     .filter({ has: page.getByRole('radio', { name: 'Très grand', exact: true }) })

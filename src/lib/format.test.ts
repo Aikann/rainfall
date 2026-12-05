@@ -3,7 +3,14 @@ import {
   clampAmount,
   formatAmount,
   formatLongDate,
+  formatDateTime,
+  formatDayCount,
+  formatMoment,
   formatMonthYear,
+  formatTime,
+  formatWeekdayAndDay,
+  fromDatetimeLocal,
+  toDatetimeLocal,
   parseAmount,
   roundAmount,
   stepAmount,
@@ -97,5 +104,36 @@ describe('dates', () => {
 
   it('formats a month and year', () => {
     expect(formatMonthYear(date, 'Europe/Paris')).toBe('Décembre 2026')
+  })
+})
+
+describe('moments and dates', () => {
+  const now = new Date(2026, 11, 5, 9, 30) // Saturday 5 December 2026, 9:30
+
+  it('writes times the French spoken way', () => {
+    expect(formatTime(new Date(2026, 0, 1, 8, 5))).toBe('8 h 05')
+    expect(formatTime(new Date(2026, 0, 1, 14, 0))).toBe('14 h')
+  })
+
+  it('names a moment relative to now', () => {
+    expect(formatMoment(new Date(2026, 11, 5, 7, 0), now)).toBe('aujourd’hui à 7 h')
+    expect(formatMoment(new Date(2026, 11, 4, 18, 30), now)).toBe('hier à 18 h 30')
+    expect(formatMoment(new Date(2026, 11, 1, 8, 10), now)).toBe('mardi à 8 h 10')
+    expect(formatMoment(new Date(2026, 10, 20, 8, 0), now)).toBe('le 20 novembre à 8 h')
+    expect(formatMoment(new Date(2025, 10, 20, 8, 0), now)).toBe('le 20 novembre 2025 à 8 h')
+  })
+
+  it('formats full dates and list labels', () => {
+    expect(formatDateTime(new Date(2026, 11, 1, 8, 10))).toBe('Mardi 1 décembre à 8 h 10')
+    expect(formatWeekdayAndDay(new Date(2026, 11, 1, 8, 10))).toBe('Mardi 1')
+    expect(formatDayCount(1)).toBe('1 jour')
+    expect(formatDayCount(3)).toBe('3 jours')
+  })
+
+  it('round-trips datetime-local input values in local time', () => {
+    const date = new Date(2026, 2, 29, 8, 5)
+    expect(toDatetimeLocal(date)).toBe('2026-03-29T08:05')
+    expect(fromDatetimeLocal('2026-03-29T08:05')?.getTime()).toBe(date.getTime())
+    expect(fromDatetimeLocal('')).toBeNull()
   })
 })

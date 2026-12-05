@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ['**'] # every branch is tested; only main is deployed
   pull_request:
   workflow_dispatch:
 

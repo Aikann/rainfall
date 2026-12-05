@@ -12,6 +12,9 @@
   --color-primary: #0b4fa8;
   --color-primary-dark: #083b7e;
   --color-primary-tint: #dce8f8;
+  --color-error: #b3261e;
+  --color-error-tint: #fdecea;
+  --color-error-text: #7a1712;
   --color-comparison: #e8833a; /* previous year, bars only */
   --color-comparison-text: #b4500a; /* previous year, text */
   --color-success: #1e6b3a;
