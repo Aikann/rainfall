@@ -2,7 +2,7 @@
 <script lang="ts">
   import { app } from '../../lib/app-store.svelte'
   import { clock } from '../../lib/clock.svelte'
-  import { dayKeyOf, placeKey } from '../../lib/domain'
+  import { dayKeyOf, placeKey, uniquePlaces } from '../../lib/domain'
   import { cardRange } from '../../lib/elsewhere'
   import { describeWeatherError } from '../../lib/messages'
   import { hrefs } from '../../lib/router'
@@ -16,7 +16,8 @@
   let today = $derived(dayKeyOf(clock.now))
   let range = $derived(cardRange(today))
   let home = $derived(app.settings.location)
-  let favorites = $derived(app.settings.favoritePlaces ?? [])
+  // Without repeats: a town saved twice (an old backup) would break the keyed list.
+  let favorites = $derived(uniquePlaces(app.settings.favoritePlaces ?? []))
 
   let homeRain = $derived(home && placeRain(home, range.from, range.to))
   let favoriteRain = $derived(favorites.map((place) => placeRain(place, range.from, range.to)))

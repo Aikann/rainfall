@@ -1,21 +1,14 @@
 <!-- One town: forecast, last 7 days, month and year totals, and how it compares with home. -->
 <script lang="ts">
   import { app, notify, updateSettings } from '../../lib/app-store.svelte'
-  import BarChart, { type ChartValue } from '../../lib/charts/BarChart.svelte'
+  import BarChart from '../../lib/charts/BarChart.svelte'
   import { clock } from '../../lib/clock.svelte'
+  import { addDays, dayKeyOf, samePlace, withPlace, type Place } from '../../lib/domain'
   import {
-    activeReadings,
-    addDays,
-    compareYearToDate,
-    dayKeyOf,
-    samePlace,
-    toMs,
-    type Place,
-  } from '../../lib/domain'
-  import {
-    comparisonSpan,
+    compareHome,
     detailRange,
     forecastDays,
+    gaugeDaysOfYear,
     homeComparison,
     lastWeek,
     longDay,
@@ -59,26 +52,20 @@
     week.map((d) => ({
       label: shortWeekday(d.day).replace('.', ''),
       longLabel: longDay(d.day),
-      values: [(d.mm ?? 'unknown') as ChartValue],
+      // A missing estimate reads « non disponible », not « pas de relevé ».
+      values: [d.mm],
     })),
   )
   let monthTotal = $derived(monthToDate(rain, yesterday))
   let yearTotal = $derived(yearToDate(rain, yesterday))
 
-  // The user's gauge against this town, from 1 January (or the first reading) to yesterday.
-  let firstReadingDay = $derived.by(() => {
-    const starts = activeReadings(app.readings).map((r) => toMs(r.start))
-    return starts.length > 0 ? dayKeyOf(Math.min(...starts)) : undefined
-  })
+  // The user's gauge against this town, day by day on the days read, from 1 January
+  // to yesterday (the town's today is not over; on 1 January, that is last year).
   let comparison = $derived.by(() => {
     if (!home || isHome) return null
-    const span = comparisonSpan(firstReadingDay, yesterday)
-    if (!span) return null
-    const gauge = compareYearToDate(app.readings, yesterday, app.settings.rainyDayThresholdMm)
-      .current.totalMm
-    const estimate = totalSince(rain, span.from, yesterday)
-    if (gauge === null || estimate === null) return null
-    return homeComparison(place, estimate, gauge, span.since)
+    const days = gaugeDaysOfYear(app.readings, yesterday, app.settings.rainyDayThresholdMm)
+    const figures = compareHome(days, rain, yesterday, today)
+    return figures && homeComparison(place, figures)
   })
 
   let saving = $state(false)
@@ -91,7 +78,7 @@
         await updateSettings({ favoritePlaces: favorites.filter((f) => !samePlace(f, place)) })
         notify(`Ville retirée des favoris : ${name}`)
       } else {
-        await updateSettings({ favoritePlaces: [...favorites, place] })
+        await updateSettings({ favoritePlaces: withPlace(favorites, place) })
         notify(`Ville ajoutée aux favoris : ${name}`, undefined, true)
       }
     } finally {

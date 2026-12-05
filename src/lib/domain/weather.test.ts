@@ -8,6 +8,8 @@ import {
   rainRatio,
   samePlace,
   totalBetween,
+  uniquePlaces,
+  withPlace,
 } from './weather'
 
 const entry = (day: string, amountMm: number | null): DayEntry => ({
@@ -26,6 +28,14 @@ describe('Open-Meteo estimates', () => {
         { latitude: 48.3901, longitude: -4.4861 },
       ),
     ).toBe(true)
+  })
+
+  it('keeps each town once', () => {
+    const brest = { name: 'Brest', latitude: 48.39, longitude: -4.49 }
+    const lyon = { name: 'Lyon', latitude: 45.75, longitude: 4.85 }
+    expect(uniquePlaces([brest, lyon, { ...brest, latitude: 48.3901 }])).toEqual([brest, lyon])
+    expect(withPlace([brest], lyon)).toEqual([brest, lyon])
+    expect(withPlace([brest, lyon], { ...brest, name: 'Brest (bis)' })).toEqual([brest, lyon])
   })
 
   it('lists the days of a range, across months', () => {

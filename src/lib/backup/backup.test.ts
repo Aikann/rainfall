@@ -108,6 +108,19 @@ describe('reading and settings from the backup', () => {
       location: { name: 'Brest', region: 'Finistère', latitude: 48.39, longitude: -4.49 },
       favoritePlaces: [{ name: 'Lyon', latitude: 45.75, longitude: 4.85 }],
     })
+    // The same town twice is kept once.
+    expect(
+      parseBackupSettings({
+        favoritePlaces: [
+          { name: 'Lyon', latitude: 45.75, longitude: 4.85 },
+          { name: 'Brest', latitude: 48.39, longitude: -4.49 },
+          { name: 'Lyon (bis)', latitude: 45.7501, longitude: 4.8501 },
+        ],
+      }).favoritePlaces,
+    ).toEqual([
+      { name: 'Lyon', latitude: 45.75, longitude: 4.85 },
+      { name: 'Brest', latitude: 48.39, longitude: -4.49 },
+    ])
     // A location saved before towns had names is still valid.
     expect(parseBackupSettings({ location: { latitude: 48.39, longitude: -4.49 } })).toEqual({
       location: { latitude: 48.39, longitude: -4.49 },

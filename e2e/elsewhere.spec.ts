@@ -200,3 +200,64 @@ test('four tabs fit at the largest text size on a narrow phone', async ({ page }
     expect(fits).toBe(true)
   }
 })
+
+test.describe('with demo data', () => {
+  const lyon = { name: 'Lyon', latitude: 45.76, longitude: 4.84 }
+  const brest = { name: 'Brest', region: 'Finistère', latitude: 48.39, longitude: -4.49 }
+  const brestPage = '/?demo#/elsewhere/48.39,-4.49/Brest/Finist%C3%A8re'
+
+  /** Opens the demo, stores `patch` in its settings, then reloads. */
+  async function openDemo(page: Page, patch: Record<string, unknown>) {
+    await fakeOpenMeteo(page)
+    await page.goto('/?demo#/history/month/2026-11')
+    // The demo readings are stored: the database is ready to take the settings.
+    await expect(page.getByTestId('month-total')).toBeVisible()
+    await page.evaluate(
+      (patch) =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('rainfall-demo')
+          open.onerror = () => reject(open.error)
+          open.onsuccess = () => {
+            const db = open.result
+            const tx = db.transaction('settings', 'readwrite')
+            const store = tx.objectStore('settings')
+            const get = store.get('settings')
+            get.onsuccess = () => store.put({ ...(get.result ?? {}), ...patch }, 'settings')
+            tx.oncomplete = () => {
+              db.close()
+              resolve()
+            }
+            tx.onerror = () => reject(tx.error)
+          }
+        }),
+      patch,
+    )
+    await page.reload()
+  }
+
+  test('compares a town with home on the days read only', async ({ page }) => {
+    await openDemo(page, { location: lyon })
+    await page.goto(brestPage)
+    await expect(heading(page, 'Brest')).toBeVisible()
+    // The demo has a week without readings: not every day of the year is compared.
+    await expect(page.getByTestId('home-comparison')).toHaveText(
+      /^Sur vos \d+ jours relevés cette année, il est tombé .+ d’eau à Brest que chez vous \([\d,\s]+ mm relevés\)\.$/,
+    )
+  })
+
+  test('on 1 January, compares last year and says so', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2027-01-01T12:00:00+01:00'))
+    await openDemo(page, { location: lyon })
+    await page.goto(brestPage)
+    await expect(page.getByTestId('home-comparison')).toHaveText(
+      /^Sur vos \d+ jours relevés en 2026, /,
+    )
+  })
+
+  test('a town saved twice in the favourites shows once', async ({ page }) => {
+    await openDemo(page, { favoritePlaces: [brest, { ...brest, latitude: 48.3901 }] })
+    await page.goto('/?demo#/elsewhere')
+    await expect(heading(page, 'Ailleurs')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Brest' })).toHaveCount(1)
+  })
+})

@@ -57,7 +57,8 @@
       <div class="mini" aria-hidden="true">
         {#each figures.week as day (day.day)}
           {#if day.mm === null}
-            <span class="bar unknown"></span>
+            <!-- No estimate (yet): an empty slot, not the « no reading » pattern of the gauge. -->
+            <span class="bar missing"></span>
           {:else if day.mm < 0.2}
             <span class="bar dry"></span>
           {:else}
@@ -153,10 +154,8 @@
     background: var(--color-track);
   }
 
-  .bar.unknown {
-    height: 100%;
-    background: none;
-    border: 1px dashed var(--color-border);
+  .bar.missing {
+    visibility: hidden;
   }
 
   .days {

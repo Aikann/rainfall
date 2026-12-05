@@ -20,6 +20,22 @@ export function samePlace(a: Place, b: Place): boolean {
   return placeKey(a) === placeKey(b)
 }
 
+/** The places without repeats (same town, see `samePlace`): the first one is kept. */
+export function uniquePlaces(places: readonly Place[]): Place[] {
+  const seen = new Set<string>()
+  return places.filter((p) => {
+    const key = placeKey(p)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/** `places` with `place` added at the end, unless the same town is already there. */
+export function withPlace(places: readonly Place[], place: Place): Place[] {
+  return uniquePlaces([...places, place])
+}
+
 /** Every day from `from` to `to`, both included. */
 export function daysBetween(from: DayKey, to: DayKey): DayKey[] {
   const days: DayKey[] = []

@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { app, notify, updateSettings } from '../../lib/app-store.svelte'
-  import { samePlace, type Place } from '../../lib/domain'
+  import { samePlace, withPlace, type Place } from '../../lib/domain'
   import { placeName } from '../../lib/elsewhere'
   import { describeSearchError } from '../../lib/messages'
   import { hrefs } from '../../lib/router'
@@ -84,7 +84,7 @@
         await updateSettings({ favoritePlaces: favorites.filter((f) => !samePlace(f, place)) })
         notify(`Ville retirée des favoris : ${placeName(place)}`)
       } else {
-        await updateSettings({ favoritePlaces: [...favorites, place] })
+        await updateSettings({ favoritePlaces: withPlace(favorites, place) })
         notify(`Ville ajoutée aux favoris : ${placeName(place)}`, undefined, true)
       }
     } finally {
