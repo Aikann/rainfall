@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { appState } from '../lib/app-state.svelte'
+  import { app, updateSettings } from '../lib/app-store.svelte'
   import { hrefs } from '../lib/router'
   import BigButton from '../lib/ui/BigButton.svelte'
   import Icon from '../lib/ui/Icon.svelte'
 
-  let firstName = $state(appState.firstName)
+  let firstName = $state(app.settings.firstName)
 
-  function start(event: SubmitEvent) {
+  async function start(event: SubmitEvent) {
     event.preventDefault()
-    appState.firstName = firstName.trim()
+    await updateSettings({ firstName: firstName.trim() })
     location.hash = hrefs.home
   }
 </script>

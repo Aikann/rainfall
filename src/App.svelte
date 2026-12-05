@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { appState } from './lib/app-state.svelte'
+  import { app, initApp } from './lib/app-store.svelte'
   import { detectDisplayMode } from './lib/display-mode'
   import { parseRoute, tabOf } from './lib/router'
   import TabBar from './lib/ui/TabBar.svelte'
@@ -19,9 +19,11 @@
   let tab = $derived(tabOf(route))
   let main: HTMLElement
 
+  void initApp()
+
   // The root font size follows the text-size setting (see app.css).
   $effect(() => {
-    document.documentElement.dataset.textSize = appState.textSize
+    document.documentElement.dataset.textSize = app.settings.textSize
   })
 
   async function onhashchange() {
@@ -37,7 +39,15 @@
 
 <div class="app">
   <main bind:this={main} class:with-tabs={tab !== null}>
-    {#if route.name === 'welcome'}
+    {#if !app.ready}
+      <!-- Local data loads in a few milliseconds: nothing to show meanwhile. -->
+    {:else if app.storageError}
+      <h1 tabindex="-1">Stockage indisponible</h1>
+      <p>
+        L’application ne peut pas enregistrer de données sur cet appareil. Si vous êtes en
+        navigation privée, ouvrez-la dans une fenêtre normale.
+      </p>
+    {:else if route.name === 'welcome'}
       <Welcome />
     {:else if route.name === 'new'}
       <NewReading />
@@ -52,7 +62,7 @@
     {/if}
   </main>
 
-  {#if tab !== null}
+  {#if app.ready && tab !== null}
     <TabBar active={tab} />
   {/if}
 </div>

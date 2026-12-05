@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { appState } from '../lib/app-state.svelte'
+  import { app } from '../lib/app-store.svelte'
   import { formatLongDate } from '../lib/format'
   import { hrefs } from '../lib/router'
   import BigButton from '../lib/ui/BigButton.svelte'
@@ -7,7 +7,7 @@
   import IconButton from '../lib/ui/IconButton.svelte'
 
   const today = formatLongDate(new Date())
-  let greeting = $derived(appState.firstName ? `Bonjour ${appState.firstName}` : 'Bonjour')
+  let greeting = $derived(app.settings.firstName ? `Bonjour ${app.settings.firstName}` : 'Bonjour')
 </script>
 
 <div class="top">

@@ -152,9 +152,14 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
 
 ### Step 2 — Local storage
 
+- `src/lib/domain/operations.ts`: user operations planned as pure functions
+  (`planNewReading`, `planEditReading`, `planDeleteReading`,
+  `asksRainSinceYesterday`) returning the readings to write or the errors.
 - `src/lib/storage/`: IndexedDB schema (readings, settings, outbox), a
-  repository API used by the UI (`listReadings`, `saveReading`, …) that
-  enforces the domain rules, `navigator.storage.persist()` request.
+  `Repository` that writes plans atomically (refusing any overlap) and queues
+  every change in the outbox; `navigator.storage.persist()` request.
+- `src/lib/app-store.svelte.ts`: reactive app state loaded at start-up; the
+  only way screens change data.
 - Schema versioning/migrations from day one.
 - Tests with `fake-indexeddb`.
 

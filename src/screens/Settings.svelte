@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { appState } from '../lib/app-state.svelte'
+  import { app, updateSettings } from '../lib/app-store.svelte'
   import type { DisplayMode } from '../lib/display-mode'
   import { hrefs } from '../lib/router'
   import { TEXT_SIZE_OPTIONS } from '../lib/text-size'
@@ -26,7 +26,8 @@
       name="text-size"
       label="Taille du texte"
       options={TEXT_SIZE_OPTIONS}
-      bind:value={appState.textSize}
+      value={app.settings.textSize}
+      onchange={(textSize) => updateSettings({ textSize })}
     />
   </Card>
 </section>
