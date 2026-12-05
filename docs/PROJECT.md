@@ -85,9 +85,13 @@ Tracked in the scoping discussion; decisions are recorded below as they are made
   settings screen.
 - **Precision**: amounts entered with one decimal (gauge graduation unknown).
 - **Later**: daily reminder notifications.
-- **Online backup = write-only Google Sheet.** The device is the single source
-  of truth; the app writes to the Sheet and only reads it to restore a new
-  device. Manual edits in the Sheet are not supported.
+- **The Google Sheet is the reference copy; the phone is the working copy.**
+  Readings are created and edited only in the app, which pushes every change
+  to the Sheet. Manual edits in the Sheet are not supported.
+  - Protection against local data loss: the app requests persistent storage;
+    on each launch with network it compares a cheap summary of the Sheet
+    (row count, last change) with local data and offers a restore when the
+    Sheet holds more. A fresh or wiped install restores from the Sheet.
   - Transport: a Google Apps Script web app bound to the Sheet, called with a
     shared secret. Its URL and secret are entered on the device, never committed.
   - One row per reading, upserted by reading id; deletions are soft (a
