@@ -22,11 +22,12 @@
     {#each tabs as tab (tab.id)}
       <li>
         <a
+          class="pressable"
           href={tab.href}
           class:active={tab.id === active}
           aria-current={tab.id === active ? 'page' : undefined}
         >
-          <Icon name={tab.icon} size={1.75} />
+          <span class="pill"><Icon name={tab.icon} size={1.4} /></span>
           <span>{tab.label}</span>
         </a>
       </li>
@@ -39,8 +40,11 @@
     position: sticky;
     bottom: 0;
     z-index: 10;
-    background: var(--color-surface);
-    border-top: 1px solid var(--color-border);
+    /* Frosted glass, like iOS tab bars; plain white where blur is missing. */
+    background: rgba(255, 255, 255, 0.86);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(201, 212, 227, 0.7);
     padding: 6px env(safe-area-inset-right) calc(6px + env(safe-area-inset-bottom))
       env(safe-area-inset-left);
   }
@@ -74,9 +78,33 @@
     touch-action: manipulation;
   }
 
+  .pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.2rem;
+    height: 1.7rem;
+    border-radius: 999px;
+    transition: background-color var(--duration-enter) var(--ease-out);
+  }
+
   a.active {
     color: var(--color-primary);
     font-weight: 700;
+  }
+
+  a.active .pill {
+    background: var(--color-primary-tint);
+  }
+
+  a:active {
+    transform: scale(0.94);
+  }
+
+  @media (hover: hover) {
+    a:not(.active):hover .pill {
+      background: rgba(220, 232, 248, 0.5);
+    }
   }
 
   a:focus-visible {

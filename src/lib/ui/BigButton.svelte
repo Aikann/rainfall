@@ -32,9 +32,11 @@
 {/snippet}
 
 {#if href && !disabled}
-  <a class="big-button {variant}" {href} {onclick}>{@render content()}</a>
+  <a class="pressable big-button {variant}" {href} {onclick}>{@render content()}</a>
 {:else}
-  <button class="big-button {variant}" {type} {disabled} {onclick}>{@render content()}</button>
+  <button class="pressable big-button {variant}" {type} {disabled} {onclick}>
+    {@render content()}
+  </button>
 {/if}
 
 <style>
@@ -56,14 +58,16 @@
 
   .primary {
     min-height: var(--size-button);
-    background: var(--color-primary);
+    background: var(--gradient-primary);
     color: var(--color-on-primary);
     border: none;
     font-size: var(--text-button);
+    box-shadow: var(--shadow-primary);
   }
 
-  .primary:active {
-    background: var(--color-primary-dark);
+  .primary:active:not(:disabled) {
+    background: var(--gradient-primary-pressed);
+    box-shadow: var(--shadow-primary-pressed);
   }
 
   .secondary {
@@ -74,12 +78,27 @@
     font-size: var(--text-title-sm);
   }
 
-  .secondary:active {
+  .secondary {
+    box-shadow: 0 2px 8px rgba(15, 27, 45, 0.06);
+  }
+
+  .secondary:active:not(:disabled) {
     background: var(--color-primary-tint);
+  }
+
+  @media (hover: hover) {
+    .primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+
+    .secondary:hover:not(:disabled) {
+      background: var(--color-surface-pressed);
+    }
   }
 
   .big-button:disabled {
     cursor: default;
     opacity: 0.55;
+    box-shadow: none;
   }
 </style>

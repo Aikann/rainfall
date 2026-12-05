@@ -245,6 +245,14 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
 - **Step 8 — Open-Meteo**: home location (set once, GPS or manual), daily
   reference precipitation, "mon relevé vs la météo" comparison, favourite
   places elsewhere.
-- **Step 9 — Animations**: chart entry/transition animations, home screen and
-  page transitions; respect `prefers-reduced-motion`.
+- **Step 9 — Polish and animations** (done before step 7, branch
+  `step-polish`, following the "Finitions" mockups): soft two-layer shadows,
+  gradient primary buttons, press feedback (`.pressable`, scale on `:active`,
+  hover only for real pointers), frosted tab bar with a pill on the active
+  tab, toast sliding from the top with a check mark on success, home cards as
+  links, backup status pill, comparison pill (orange drier, blue wetter),
+  charts with 2–3 labelled guide lines (`niceScale`) and bars growing from
+  the bottom, totals counting up, screens fading in, hold-to-repeat − / +.
+  Everything respects `prefers-reduced-motion`; contrast and text sizes are
+  unchanged.
 - **Later**: daily reminder notifications.

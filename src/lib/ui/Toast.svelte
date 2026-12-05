@@ -1,7 +1,12 @@
 <script lang="ts">
+  import { fly } from 'svelte/transition'
+  import { cubicOut } from 'svelte/easing'
   import { app, dismissNotice, notify } from '../app-store.svelte'
+  import Icon from './Icon.svelte'
 
   let busy = $state(false)
+  // Svelte transitions bypass the CSS reduced-motion rule.
+  const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240
 
   async function undo() {
     const action = app.notice?.undo
@@ -22,8 +27,11 @@
 <!-- At the top, so it never covers the big buttons at the bottom of the screen. -->
 <div class="region" role="status" aria-live="polite">
   {#if app.notice}
-    <div class="toast">
-      <span>{app.notice.text}</span>
+    <div class="toast" transition:fly={{ y: -24, duration, easing: cubicOut }}>
+      {#if app.notice.success}
+        <span class="check"><Icon name="check" size={1.1} strokeWidth={3} /></span>
+      {/if}
+      <span class="text">{app.notice.text}</span>
       {#if app.notice.undo}
         <button type="button" onclick={undo} disabled={busy}>Annuler</button>
       {/if}
@@ -50,25 +58,41 @@
     width: 100%;
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
-    padding: 14px 18px;
-    border-radius: 16px;
+    padding: 12px 12px 12px 18px;
+    border-radius: 20px;
     background: var(--color-text);
     color: #ffffff;
     font-size: var(--text-base);
     font-weight: 700;
-    box-shadow: 0 4px 16px rgba(15, 27, 45, 0.25);
+    box-shadow: 0 10px 30px rgba(15, 27, 45, 0.28);
+  }
+
+  .check {
+    flex: none;
+    display: flex;
+    color: #7fd49b;
+  }
+
+  .text {
+    flex: 1;
+    min-width: 0;
   }
 
   button {
+    flex: none;
     min-height: 44px;
-    padding: 0 14px;
-    border-radius: 12px;
-    border: 2px solid #ffffff;
-    background: transparent;
+    padding: 0 16px;
+    border-radius: 14px;
+    border: none;
+    background: rgba(255, 255, 255, 0.14);
+    transition: background-color var(--duration-press) var(--ease-out);
     color: #ffffff;
     font: inherit;
     cursor: pointer;
+  }
+
+  button:active {
+    background: rgba(255, 255, 255, 0.28);
   }
 </style>

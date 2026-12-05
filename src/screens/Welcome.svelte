@@ -44,6 +44,8 @@
           result.restored === 1
             ? '1 relevé récupéré depuis la sauvegarde'
             : `${result.restored} relevés récupérés depuis la sauvegarde`,
+          undefined,
+          true,
         )
       }
     }

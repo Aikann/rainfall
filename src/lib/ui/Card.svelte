@@ -7,15 +7,24 @@
     /** Accessible name of a `section` (e.g. via `aria-labelledby`). */
     labelledby?: string
     padding?: 'normal' | 'compact' | 'none'
+    /** Makes the whole card a link (it sinks slightly when pressed). */
+    href?: string
     children: Snippet
   }
 
-  let { as = 'div', labelledby, padding = 'normal', children }: Props = $props()
+  let { as = 'div', labelledby, padding = 'normal', href, children }: Props = $props()
 </script>
 
-<svelte:element this={as} class="card {padding}" aria-labelledby={labelledby}>
-  {@render children()}
-</svelte:element>
+{#if href}
+  <!-- Named by its whole content (figure and date), not just its heading. -->
+  <a class="card link pressable {padding}" {href}>
+    {@render children()}
+  </a>
+{:else}
+  <svelte:element this={as} class="card {padding}" aria-labelledby={labelledby}>
+    {@render children()}
+  </svelte:element>
+{/if}
 
 <style>
   .card {
@@ -25,6 +34,17 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+  }
+
+  .link {
+    color: inherit;
+    text-decoration: none;
+    touch-action: manipulation;
+  }
+
+  .link:active {
+    box-shadow: var(--shadow-card-pressed);
+    background: var(--color-surface-pressed);
   }
 
   .normal {

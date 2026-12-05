@@ -12,3 +12,6 @@ const app = mount(App, {
 })
 
 export default app
+
+// iOS Safari only applies :active (press feedback) when a touch listener exists.
+document.addEventListener('touchstart', () => {}, { passive: true })

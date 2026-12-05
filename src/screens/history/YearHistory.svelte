@@ -13,7 +13,9 @@
     summarizeYear,
   } from '../../lib/domain'
   import { formatAmount } from '../../lib/format'
-  import { comparisonSentence } from '../../lib/history-text'
+  import { comparisonText } from '../../lib/history-text'
+  import ComparisonChip from './ComparisonChip.svelte'
+  import CountUp from '../../lib/ui/CountUp.svelte'
   import StatTile from './StatTile.svelte'
   import Card from '../../lib/ui/Card.svelte'
 
@@ -37,7 +39,7 @@
   })
   let sentence = $derived(
     comparison &&
-      comparisonSentence(comparison, isCurrent ? `${year - 1} à la même date` : String(year - 1)),
+      comparisonText(comparison, isCurrent ? `${year - 1} à la même date` : String(year - 1)),
   )
 
   const monthName = (key: string) => {
@@ -66,9 +68,9 @@
     </p>
   {:else}
     <p class="figure" data-testid="year-total">
-      {formatAmount(summary.totalMm)}<span class="unit">mm</span>
+      <CountUp value={summary.totalMm} /><span class="unit">mm</span>
     </p>
-    {#if sentence}<p class="comparison">{sentence}</p>{/if}
+    {#if sentence}<ComparisonChip comparison={sentence} />{/if}
   {/if}
 </section>
 
@@ -76,14 +78,14 @@
   <BarChart
     title={`Pluie par mois, ${year} comparé à ${year - 1}`}
     series={[
-      { name: String(year), color: 'var(--color-primary)' },
+      { name: String(year), color: 'var(--gradient-bar)' },
       { name: String(year - 1), color: 'var(--color-comparison)' },
     ]}
     {groups}
   />
   <ChartLegend
     items={[
-      { label: String(year), kind: 'bar', color: 'var(--color-primary)' },
+      { label: String(year), kind: 'bar', color: 'var(--gradient-bar)' },
       { label: String(year - 1), kind: 'bar', color: 'var(--color-comparison)' },
     ]}
   />
@@ -119,11 +121,6 @@
   .unit {
     font-size: 0.45em;
     margin-left: 0.15em;
-  }
-
-  .comparison {
-    font-size: var(--text-base);
-    color: var(--color-text-muted);
   }
 
   .none {
