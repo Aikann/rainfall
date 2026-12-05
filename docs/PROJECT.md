@@ -83,11 +83,14 @@ Tracked in the scoping discussion; decisions are recorded below as they are made
   calendar day holding most of its interval (a reading at 8 am counts for the
   day before). Intervals spanning several days count in monthly/yearly totals
   but not in daily values; days only covered by them are neither rainy nor dry.
-- **Multi-day readings**: when a reading covers more than ~1.5 days, the app
-  asks once: "Did the rain fall only since yesterday?" _Yes_ → previous days
-  are stored as dry (0 mm, flagged as _declared dry_) and the amount is
-  attributed by the day rule. _No / don't know_ → kept as one multi-day
-  reading. A 0 mm multi-day reading makes all its days dry without asking.
+- **Multi-day readings**: when a reading covers more than 36 hours, the app
+  asks once: "La pluie est-elle tombée depuis hier à la même heure ?"
+  _Oui_ ("les jours d'avant étaient secs") → the days before are stored as dry
+  (0 mm, flagged as _declared dry_) and the amount covers the last 24 hours,
+  attributed by the day rule. _Non, ou je ne sais pas_ → kept as one
+  multi-day reading: counted in monthly/yearly totals, shown apart in daily
+  charts, and its days are neither rainy nor dry. A 0 mm multi-day reading
+  makes all its days dry without asking.
 - **"No rain" shortcut**: a one-tap button on the home screen records 0 mm.
 - **Snow**: stored as water equivalent (mm) plus a "snow" flag; snow depth (cm)
   is optional. Entry must stay simple: the extra fields stay out of the way.
