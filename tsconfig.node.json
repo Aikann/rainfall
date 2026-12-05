@@ -24,6 +24,7 @@
     "pwa-assets.config.ts",
     "playwright.config.ts",
     "e2e/**/*.ts",
+    "apps-script/**/*.ts",
     "eslint.config.js"
   ]
 }

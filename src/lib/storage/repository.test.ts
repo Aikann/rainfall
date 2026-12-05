@@ -107,6 +107,73 @@ describe('demo database', () => {
   })
 })
 
+describe('restore from the backup', () => {
+  it('writes the merge result at once, keeping pending changes queued', async () => {
+    const repo = await openRepo()
+    const pending = reading('2026-03-01 08:00', '2026-03-02 08:00', 1)
+    await repo.saveReadings([pending])
+    const fromBackup = reading('2026-04-01 08:00', '2026-04-02 08:00', 2)
+    const localOnly = reading('2026-04-02 08:00', '2026-04-03 08:00', 3)
+    let seen: string[] = []
+    await repo.restore((local) => {
+      seen = local.readings.map((r) => r.id)
+      expect(local.settingsPending).toBe(false)
+      return {
+        readings: [pending, fromBackup, localOnly],
+        toSend: [localOnly],
+        settings: { ...local.settings, firstName: 'Camille' },
+      }
+    })
+    expect(seen).toEqual([pending.id])
+    expect(await repo.listReadings()).toHaveLength(3)
+    expect((await repo.getSettings()).firstName).toBe('Camille')
+    expect((await repo.listOutbox()).map((e) => e.key).sort()).toEqual(
+      [`reading:${localOnly.id}`, `reading:${pending.id}`].sort(),
+    )
+  })
+
+  it('refuses overlapping readings and keeps the current data', async () => {
+    const repo = await openRepo()
+    const kept = reading('2026-03-01 08:00', '2026-03-02 08:00', 1)
+    await repo.saveReadings([kept])
+    await expect(
+      repo.restore((local) => ({
+        readings: [
+          reading('2026-04-01 08:00', '2026-04-02 08:00', 2),
+          reading('2026-04-01 20:00', '2026-04-02 20:00', 2),
+        ],
+        settings: local.settings,
+        toSend: [],
+      })),
+    ).rejects.toThrow(OverlapError)
+    expect(await repo.listReadings()).toEqual([kept])
+  })
+
+  it('queues readings again on demand', async () => {
+    const repo = await openRepo()
+    const a = reading('2026-03-01 08:00', '2026-03-02 08:00', 1)
+    await repo.saveReadings([a])
+    await repo.acknowledgeOutbox(await repo.listOutbox())
+    await repo.requeue(undefined, true)
+    expect((await repo.listOutbox()).map((e) => e.key).sort()).toEqual(
+      [`reading:${a.id}`, 'settings'].sort(),
+    )
+  })
+})
+
+describe('outbox acknowledgement', () => {
+  it('a change queued again in the same second is not lost', async () => {
+    const repo = await openRepo()
+    const a = reading('2026-03-01 08:00', '2026-03-02 08:00', 1)
+    const now = date('2026-03-02 08:00')
+    await repo.saveReadings([a], now)
+    const sent = await repo.listOutbox()
+    await repo.saveReadings([{ ...a, amountMm: 9 }], now)
+    await repo.acknowledgeOutbox(sent)
+    expect(await repo.listOutbox()).toHaveLength(1)
+  })
+})
+
 describe('restore', () => {
   it('replaces every reading and the settings, with nothing left to back up', async () => {
     const repo = await openRepo()

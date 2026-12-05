@@ -51,7 +51,7 @@ export default defineConfig({
     allowedHosts: ['.trycloudflare.com'],
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'apps-script/**/*.test.ts'],
     environment: 'node',
     // Day computations use local time: pin the zone so tests (DST included)
     // behave the same on every machine and in CI.

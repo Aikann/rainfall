@@ -121,7 +121,7 @@ type Settings = {
   `{ "secret", "action", ... }`:
   - `upsert` `{ readings: Reading[] }` → upsert rows by `id`;
   - `putSettings` `{ settings }` (without `backup`);
-  - `summary` → `{ count, lastUpdatedAt }`;
+  - `summary` → `{ ids }`, every row's id, deleted readings included;
   - `export` → `{ readings, settings }` for a restore.
 - The secret lives in the script's _Script Properties_, never in the repo.
 - Sheet `readings`, one row per reading, columns: `id`, `start`, `end`,
@@ -206,13 +206,32 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
 
 ### Step 6 — Online backup
 
-- `apps-script/Code.gs` (+ `appsscript.json`) implementing the protocol and
-  `setup()`; documented deployment procedure in `docs/BACKUP_SETUP.md`.
-- Setup-code generator page for the maintainer (dev-only route or script).
-- Outbox sync, status indicator, loss detection (summary vs. local) and restore.
-- Tests: protocol client against a fake server; script logic unit-tested.
+- `apps-script/Code.gs` (+ `appsscript.json`) implements the protocol and
+  `setup()` (creates the sheets and a random secret in the script
+  properties). Unit-tested in Node against fakes of the Google services
+  (`apps-script/fake-google.ts`); the end-to-end tests serve the same script
+  in place of script.google.com.
+- Procedure: `docs/BACKUP_SETUP.md`.
+- Setup code: `src/lib/backup/setup-code.ts`; the maintainer builds it on the
+  unlinked page `#/setup-code`.
+- Sync (`src/lib/backup/`): the outbox is sent on launch, after every change,
+  when the device comes back online or visible, and every 5 minutes while
+  changes wait. The demo database never queues anything.
+- Loss detection: after a successful send, the ids on both sides are
+  compared. Readings the backup lacks are queued and sent again; if the
+  backup has readings the phone lacks, the home screen offers to bring them
+  back. A restore merges (most recent version of each reading wins;
+  overlapping readings: the backup's beats a phone-only one, else the first
+  created stays, the other is marked deleted) inside one IndexedDB
+  transaction that reads the local data itself. Entering a code merges the
+  backup in before the first send; a code for another sheet queues
+  everything. Backup tasks run one at a time; outbox entries carry a unique
+  token so a change made during an upload is never acknowledged by it.
+- Screens: setup code on the welcome screen (optional, with **Coller**),
+  _Réglages → Sauvegarde en ligne_ (status, send now, restore, change code),
+  status line on the home screen.
 - **Maintainer check**: create the _test_ Google Sheet with the procedure,
-  configure the phone, record, wipe local data, restore.
+  configure the app, record, wipe local data, restore.
 
 ### Step 7 — Hardening and release
 

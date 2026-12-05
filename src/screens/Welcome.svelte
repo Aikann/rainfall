@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { app, updateSettings } from '../lib/app-store.svelte'
+  import { app, configureBackup, notify, updateSettings } from '../lib/app-store.svelte'
+  import { decodeSetupCode } from '../lib/backup'
+  import SetupCodeField from '../lib/backup/SetupCodeField.svelte'
+  import { describeBackupError } from '../lib/messages'
   import { hrefs } from '../lib/router'
   import BigButton from '../lib/ui/BigButton.svelte'
   import Icon from '../lib/ui/Icon.svelte'
@@ -7,6 +10,9 @@
   let firstName = $state(app.settings.firstName)
   let missingName = $state(false)
   let nameField: HTMLInputElement
+  let code = $state('')
+  let codeError = $state<string>()
+  let busy = $state(false)
 
   async function start(event: SubmitEvent) {
     event.preventDefault()
@@ -16,7 +22,31 @@
       nameField.focus()
       return
     }
+    codeError = undefined
+    const config = code.trim() ? decodeSetupCode(code) : null
+    if (code.trim() && !config) {
+      codeError = 'Ce code n’est pas valide. Vérifiez qu’il a été copié en entier.'
+      return
+    }
     await updateSettings({ firstName: name })
+    if (config) {
+      busy = true
+      const result = await configureBackup(config)
+      busy = false
+      if (!result.ok) {
+        codeError = describeBackupError(result.error)
+        return
+      }
+      if (result.waiting) {
+        notify('Code enregistré : la sauvegarde commencera dès que le téléphone sera connecté')
+      } else if (result.restored > 0) {
+        notify(
+          result.restored === 1
+            ? '1 relevé récupéré depuis la sauvegarde'
+            : `${result.restored} relevés récupérés depuis la sauvegarde`,
+        )
+      }
+    }
     location.hash = hrefs.home
   }
 </script>
@@ -44,10 +74,11 @@
     {/if}
   </div>
 
-  <!-- The setup code field and "Coller le code" come with the online backup (step 6). -->
+  <SetupCodeField bind:value={code} error={codeError} optional />
 
   <div class="actions">
-    <BigButton type="submit">Commencer</BigButton>
+    {#if busy}<p class="busy" role="status">Connexion à la sauvegarde…</p>{/if}
+    <BigButton type="submit" disabled={busy}>Commencer</BigButton>
   </div>
 </form>
 
@@ -111,6 +142,11 @@
 
   p {
     margin: 0;
+  }
+
+  .busy {
+    text-align: center;
+    font-weight: 700;
   }
 
   .actions {

@@ -25,6 +25,14 @@ export class OverlapError extends Error {
   }
 }
 
+function newToken(): string {
+  return crypto.randomUUID()
+}
+
+function readingEntry(id: string, queuedAt: string): OutboxEntry {
+  return { key: `reading:${id}`, type: 'reading', readingId: id, queuedAt, token: newToken() }
+}
+
 /** Local database of the demo mode: never backed up. */
 export const DEMO_DB_NAME = 'rainfall-demo'
 
@@ -61,7 +69,7 @@ export class Repository {
     if (this.backedUp) {
       await tx
         .objectStore('outbox')
-        .put({ key: 'settings', type: 'settings', queuedAt: toLocalIso(now) })
+        .put({ key: 'settings', type: 'settings', queuedAt: toLocalIso(now), token: newToken() })
     }
     await tx.done
     return next
@@ -87,9 +95,7 @@ export class Repository {
     for (const r of writes) {
       await readings.put(r)
       if (!this.backedUp) continue
-      await tx
-        .objectStore('outbox')
-        .put({ key: `reading:${r.id}`, type: 'reading', readingId: r.id, queuedAt })
+      await tx.objectStore('outbox').put(readingEntry(r.id, queuedAt))
     }
     await tx.done
   }
@@ -107,12 +113,68 @@ export class Repository {
     const tx = this.db.transaction('outbox', 'readwrite')
     for (const entry of sent) {
       const current = await tx.store.get(entry.key)
-      if (current && current.queuedAt === entry.queuedAt) await tx.store.delete(entry.key)
+      const same = current && current.queuedAt === entry.queuedAt && current.token === entry.token
+      if (same) await tx.store.delete(entry.key)
     }
     await tx.done
   }
 
-  /** Replaces all local data, e.g. with a restore from the backup. Nothing is queued. */
+  /**
+   * Restores from the backup in one transaction. `merge` receives what the
+   * device holds at that moment (so a change saved meanwhile is never lost)
+   * and returns the readings to keep, those to send again, and the settings.
+   * Pending outbox entries are kept. Refuses overlapping readings.
+   */
+  async restore(
+    merge: (local: { readings: Reading[]; settings: Settings; settingsPending: boolean }) => {
+      readings: readonly Reading[]
+      toSend: readonly Reading[]
+      settings: Settings
+    },
+  ): Promise<void> {
+    const tx = this.db.transaction(['readings', 'settings', 'outbox'], 'readwrite')
+    const readings = tx.objectStore('readings')
+    const outbox = tx.objectStore('outbox')
+    const result = merge({
+      readings: await readings.getAll(),
+      settings: { ...DEFAULT_SETTINGS, ...(await tx.objectStore('settings').get('settings')) },
+      settingsPending: (await outbox.get('settings')) !== undefined,
+    })
+    const pairs = findOverlappingPairs([...result.readings])
+    if (pairs.length > 0) {
+      tx.abort()
+      await tx.done.catch(() => undefined)
+      throw new OverlapError(pairs)
+    }
+    await readings.clear()
+    for (const r of result.readings) await readings.put(r)
+    await tx.objectStore('settings').put(result.settings, 'settings')
+    const queuedAt = toLocalIso(new Date())
+    if (this.backedUp) {
+      for (const r of result.toSend) await outbox.put(readingEntry(r.id, queuedAt))
+    }
+    await tx.done
+  }
+
+  /**
+   * Queues readings again (and the settings when `settings`), e.g. when the
+   * backup turns out to lack them. With no ids, queues every reading.
+   */
+  async requeue(ids?: readonly string[], settings = false): Promise<void> {
+    if (!this.backedUp) return
+    const tx = this.db.transaction(['readings', 'outbox'], 'readwrite')
+    const all = ids ?? (await tx.objectStore('readings').getAllKeys())
+    const queuedAt = toLocalIso(new Date())
+    for (const id of all) await tx.objectStore('outbox').put(readingEntry(id, queuedAt))
+    if (settings) {
+      await tx
+        .objectStore('outbox')
+        .put({ key: 'settings', type: 'settings', queuedAt, token: newToken() })
+    }
+    await tx.done
+  }
+
+  /** Replaces all local data (demo seeding). Nothing is queued. */
   async replaceAll(data: { readings: readonly Reading[]; settings: Settings }): Promise<void> {
     const tx = this.db.transaction(['readings', 'settings', 'outbox'], 'readwrite')
     await tx.objectStore('readings').clear()

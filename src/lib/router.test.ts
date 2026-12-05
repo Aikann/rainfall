@@ -61,6 +61,8 @@ describe('routeHref', () => {
     { name: 'history', view: 'month' },
     { name: 'history', view: 'year' },
     { name: 'history', view: 'month', period: '2026-11' },
+    { name: 'backup' },
+    { name: 'setup-code' },
     { name: 'history', view: 'year', period: '2025' },
     { name: 'readings' },
     { name: 'edit', id: 'abc-123' },

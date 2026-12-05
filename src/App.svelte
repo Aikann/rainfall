@@ -11,6 +11,8 @@
   import NewReading from './screens/NewReading.svelte'
   import Readings from './screens/Readings.svelte'
   import Settings from './screens/Settings.svelte'
+  import Backup from './screens/Backup.svelte'
+  import SetupCode from './screens/SetupCode.svelte'
   import Welcome from './screens/Welcome.svelte'
 
   const displayMode = detectDisplayMode(navigator as { standalone?: boolean }, (q) =>
@@ -30,7 +32,13 @@
 
   // First launch: nobody has said their first name yet.
   $effect(() => {
-    if (app.ready && !app.storageError && !app.settings.firstName && route.name !== 'welcome') {
+    if (
+      app.ready &&
+      !app.storageError &&
+      !app.settings.firstName &&
+      route.name !== 'welcome' &&
+      route.name !== 'setup-code'
+    ) {
       location.replace(hrefs.welcome)
     }
   })
@@ -74,6 +82,10 @@
       {#key route.id}<EditReading id={route.id} />{/key}
     {:else if route.name === 'settings'}
       <Settings {displayMode} {online} />
+    {:else if route.name === 'backup'}
+      <Backup />
+    {:else if route.name === 'setup-code'}
+      <SetupCode />
     {:else}
       <Home />
     {/if}
