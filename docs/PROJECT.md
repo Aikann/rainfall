@@ -26,6 +26,14 @@ charts.
   committed. Anything private is configured on the device at setup time.
 - Everything in the repository (code, docs, commits) is written in **English**.
 
+## Development and testing
+
+- The maintainer develops on Windows; Claude runs in WSL. Tooling must let the
+  maintainer test the app easily and regularly: in a desktop browser on
+  Windows, and on a real iPhone (PWA install requires HTTPS).
+- Automated tests are expected (the reading/interval logic above all).
+- Details are decided in the technical-choices step.
+
 ## Data
 
 - Readings are stored **locally on the device** (works offline).
