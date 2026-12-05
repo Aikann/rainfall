@@ -40,9 +40,10 @@ charts.
 2. Browse the history: charts and summaries (design to be defined).
 3. Sync with the online store; restore everything from it on a fresh device.
 4. Reference rainfall data from an external source, to compare the user's
-   readings with it and to look at rainfall elsewhere (under evaluation).
+   readings with it and to look at rainfall elsewhere (second phase, after
+   entry, history and backup).
 
-## External rainfall data (under evaluation)
+## External rainfall data (second phase)
 
 Candidate: [Open-Meteo](https://open-meteo.com/) — free, no API key, CORS
 enabled (callable directly from the PWA), daily `precipitation_sum` and
