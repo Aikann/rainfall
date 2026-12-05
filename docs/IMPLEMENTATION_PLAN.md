@@ -103,7 +103,7 @@ type Settings = {
 ## Steps
 
 Dependencies: 0 → (1 ∥ 3) → 2 → 4 → 5 → 6 → 7. Steps 1 and 3 can run in
-parallel (pure logic vs. visual shell). Phase 2 steps come after 7.
+parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before step 7; to be decided.
 
 ### Step 0 — Project skeleton, PWA and deployment
 
