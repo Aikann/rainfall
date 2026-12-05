@@ -25,11 +25,18 @@ export class OverlapError extends Error {
   }
 }
 
+/** Local database of the demo mode: never backed up. */
+export const DEMO_DB_NAME = 'rainfall-demo'
+
 export class Repository {
-  private constructor(private readonly db: RainfallDatabase) {}
+  private constructor(
+    private readonly db: RainfallDatabase,
+    /** False for the demo database: nothing is ever queued for the backup. */
+    readonly backedUp: boolean,
+  ) {}
 
   static async open(name?: string): Promise<Repository> {
-    return new Repository(await openRainfallDb(name))
+    return new Repository(await openRainfallDb(name), name !== DEMO_DB_NAME)
   }
 
   close(): void {
@@ -51,9 +58,11 @@ export class Repository {
     const current = { ...DEFAULT_SETTINGS, ...(await tx.objectStore('settings').get('settings')) }
     const next = { ...current, ...changes }
     await tx.objectStore('settings').put(next, 'settings')
-    await tx
-      .objectStore('outbox')
-      .put({ key: 'settings', type: 'settings', queuedAt: toLocalIso(now) })
+    if (this.backedUp) {
+      await tx
+        .objectStore('outbox')
+        .put({ key: 'settings', type: 'settings', queuedAt: toLocalIso(now) })
+    }
     await tx.done
     return next
   }
@@ -77,6 +86,7 @@ export class Repository {
     const queuedAt = toLocalIso(now)
     for (const r of writes) {
       await readings.put(r)
+      if (!this.backedUp) continue
       await tx
         .objectStore('outbox')
         .put({ key: `reading:${r.id}`, type: 'reading', readingId: r.id, queuedAt })

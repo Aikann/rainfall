@@ -15,7 +15,7 @@ import {
   type Settings,
   toLocalIso,
 } from './domain'
-import { DEFAULT_SETTINGS, Repository, requestPersistentStorage } from './storage'
+import { DEFAULT_SETTINGS, DEMO_DB_NAME, Repository, requestPersistentStorage } from './storage'
 
 /** A confirmation, optionally with an "Annuler" action. */
 export type Notice = { text: string; undo?: () => Promise<void> }
@@ -65,10 +65,13 @@ async function refresh(): Promise<void> {
   app.pendingBackup = outbox.length
 }
 
-const DEMO_DB_NAME = 'rainfall-demo'
+/** Two days without a reading make the demo look abandoned: generate it again. */
+const DEMO_MAX_AGE_MS = 2 * 24 * 3600 * 1000
 
 async function seedDemo(repo: Repository): Promise<void> {
-  if ((await repo.listReadings()).length > 0) return
+  const readings = await repo.listReadings()
+  const lastEnd = Math.max(0, ...readings.map((r) => Date.parse(r.end)))
+  if (Date.now() - lastEnd < DEMO_MAX_AGE_MS) return
   const { demoReadings } = await import('./demo-data')
   await repo.replaceAll({
     readings: demoReadings(new Date()),

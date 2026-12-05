@@ -21,6 +21,14 @@ describe('demo readings', () => {
     expect(readings.some((r) => r.snow)).toBe(true)
   })
 
+  it('never end after the given date, even during the summer holiday', () => {
+    for (const day of [1, 5, 14, 15, 16]) {
+      const august = new Date(2026, 7, day, 12, 0)
+      const last = demoReadings(august).at(-1)!
+      expect(Date.parse(last.end)).toBeLessThanOrEqual(august.getTime())
+    }
+  })
+
   it('are the same every time', () => {
     expect(demoReadings(until)).toEqual(readings)
   })

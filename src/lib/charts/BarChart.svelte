@@ -3,22 +3,30 @@
   Each group holds one bar per series (one for the month view, two for the
   year view: this year and last year). Screen readers get a table of values.
 -->
-<script lang="ts">
-  import { formatAmount } from '../format'
-  import { barPercent, niceMax } from './scale'
-
+<script lang="ts" module>
+  /**
+   * A value: an amount in mm (0 draws no bar), or a day/month without its
+   * own amount: `unknown` (no reading, dotted), `multi-day` (inside a
+   * multi-day reading, light band), `future` (nothing drawn).
+   */
+  export type ChartValue = number | 'unknown' | 'multi-day' | 'future'
   export type ChartSeries = { name: string; color: string }
   export type ChartGroup = {
     /** Axis label (`J`, `15`…); empty to leave a tick unlabelled. */
     label: string
     /** Full name for screen readers (`janvier`, `15 novembre`). */
     longLabel: string
-    /** One value per series; `null` = unknown (no reading); `undefined` = not yet (future). */
-    values: (number | null | undefined)[]
+    /** One value per series. */
+    values: ChartValue[]
   }
+</script>
+
+<script lang="ts">
+  import { formatAmount } from '../format'
+  import { barPercent, niceMax } from './scale'
 
   type Props = {
-    /** Accessible summary of the chart. */
+    /** Accessible summary of the chart (table caption). */
     title: string
     series: ChartSeries[]
     groups: ChartGroup[]
@@ -28,9 +36,18 @@
 
   let { title, series, groups, height = '11rem' }: Props = $props()
 
-  let top = $derived(niceMax(Math.max(0, ...groups.flatMap((g) => g.values.map((v) => v ?? 0)))))
-  let format = (v: number | null | undefined) =>
-    v === undefined ? '—' : v === null ? 'pas de relevé' : `${formatAmount(v)} mm`
+  let top = $derived(
+    niceMax(
+      Math.max(0, ...groups.flatMap((g) => g.values.map((v) => (typeof v === 'number' ? v : 0)))),
+    ),
+  )
+
+  const SPOKEN: Record<Exclude<ChartValue, number>, string> = {
+    unknown: 'pas de relevé',
+    'multi-day': 'dans un relevé sur plusieurs jours',
+    future: 'à venir',
+  }
+  const spoken = (v: ChartValue) => (typeof v === 'number' ? `${formatAmount(v)} mm` : SPOKEN[v])
 </script>
 
 <figure class="chart">
@@ -40,16 +57,18 @@
       {#each groups as group, i (i)}
         <div class="group">
           {#each group.values as value, s (s)}
-            {#if value === undefined}
-              <span class="bar future"></span>
-            {:else if value === null}
-              <span class="bar unknown"></span>
+            {#if typeof value === 'number'}
+              {#if value > 0}
+                <span
+                  class="bar"
+                  style:height="{barPercent(value, top)}%"
+                  style:background={series[s].color}
+                ></span>
+              {:else}
+                <span class="bar none"></span>
+              {/if}
             {:else}
-              <span
-                class="bar"
-                style:height="{barPercent(value, top)}%"
-                style:background={series[s].color}
-              ></span>
+              <span class="bar {value}"></span>
             {/if}
           {/each}
         </div>
@@ -59,13 +78,6 @@
   <div class="labels" aria-hidden="true">
     {#each groups as group, i (i)}<span>{group.label}</span>{/each}
   </div>
-  {#if series.length > 1}
-    <ul class="legend" aria-hidden="true">
-      {#each series as s (s.name)}
-        <li><span class="swatch" style:background={s.color}></span>{s.name}</li>
-      {/each}
-    </ul>
-  {/if}
 
   <table class="visually-hidden">
     <caption>{title}</caption>
@@ -79,7 +91,7 @@
       {#each groups as group, i (i)}
         <tr>
           <th scope="row">{group.longLabel}</th>
-          {#each group.values as value, s (s)}<td>{format(value)}</td>{/each}
+          {#each group.values as value, s (s)}<td>{spoken(value)}</td>{/each}
         </tr>
       {/each}
     </tbody>
@@ -93,8 +105,18 @@
 
   .plot {
     position: relative;
-    border-bottom: 2px solid var(--color-border-strong);
     padding-top: 1.4rem;
+    border-bottom: 2px solid var(--color-border-strong);
+  }
+
+  /* Dashed line at the top of the scale. */
+  .plot::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 1.4rem;
+    border-top: 1px dashed var(--color-border-strong);
   }
 
   .axis-top {
@@ -105,17 +127,7 @@
     color: var(--color-text-muted);
   }
 
-  .axis-top::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: -100vw;
-    top: 1.3rem;
-    border-top: 1px dashed var(--color-border);
-  }
-
   .bars {
-    position: relative;
     height: 100%;
     display: flex;
     align-items: flex-end;
@@ -133,18 +145,29 @@
 
   .bar {
     flex: 1;
-    min-height: 3px;
+    min-height: 4px;
     border-radius: 3px 3px 0 0;
   }
 
+  .bar.none,
   .bar.future {
     visibility: hidden;
   }
 
   .bar.unknown {
-    height: 3px;
-    min-height: 0;
-    background: repeating-linear-gradient(90deg, var(--color-border) 0 2px, transparent 2px 4px);
+    height: 8px;
+    border-radius: 0;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--color-border-strong) 0 3px,
+      transparent 3px 5px
+    );
+  }
+
+  .bar.multi-day {
+    height: 8px;
+    border-radius: 0;
+    background: var(--color-multi-day);
   }
 
   .labels {
@@ -159,30 +182,6 @@
     text-align: center;
     font-size: var(--text-small);
     color: var(--color-text-muted);
-    overflow: visible;
     white-space: nowrap;
-  }
-
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    margin: 8px 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--text-small);
-    color: var(--color-text-muted);
-  }
-
-  .legend li {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .swatch {
-    width: 0.8rem;
-    height: 0.8rem;
-    border-radius: 3px;
   }
 </style>

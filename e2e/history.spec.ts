@@ -13,59 +13,72 @@ test('without readings, the history invites to record one', async ({ page }) => 
 })
 
 test.describe('with demo data', () => {
+  // A fixed day, so that the tests do not depend on the 1st of a month or January.
+  const NOW = new Date(2026, 10, 20, 12, 0)
+
   test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(NOW)
     await page.goto('/?demo#/history')
     await expect(page.getByText('Mode démonstration')).toBeVisible()
   })
 
-  test('the month view shows the total, the daily chart and the key figures', async ({ page }) => {
-    // The current month may have just started: look at the previous one.
-    await page.getByRole('link', { name: 'Mois précédent' }).click()
-    const previous = new Date()
-    previous.setDate(1)
-    previous.setMonth(previous.getMonth() - 1)
-    await expect(page.getByRole('heading', { level: 1, name: monthTitle(previous) })).toBeVisible()
+  test('the current month shows the total compared with last year at the same date', async ({
+    page,
+  }) => {
+    await expect(page.getByRole('heading', { level: 1, name: monthTitle(NOW) })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Mois suivant' })).toBeDisabled()
     await expect(page.getByTestId('month-total')).toHaveText(/\d+(,\d)?\s*mm/)
-    await expect(page.getByText(/par rapport à|Autant qu’en|Pas de relevé en/)).toBeVisible()
-    await expect(page.locator('caption', { hasText: 'Pluie par jour' })).toBeAttached()
+    await expect(page.getByText(/novembre 2025 à la même date/)).toBeVisible()
+    await expect(
+      page.locator('caption', { hasText: 'Pluie par jour, novembre 2026' }),
+    ).toBeAttached()
     await expect(page.getByText('Jours de pluie')).toBeVisible()
     await expect(page.getByText('Plus forte journée')).toBeVisible()
   })
 
-  test('the current month cannot go further than today', async ({ page }) => {
-    await expect(
-      page.getByRole('heading', { level: 1, name: monthTitle(new Date()) }),
-    ).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Mois suivant' })).toBeDisabled()
+  test('a past month is compared as a whole; a holiday shows as one reading', async ({ page }) => {
+    await page.goto('/?demo#/history/month/2026-08')
+    await expect(page.getByRole('heading', { level: 1, name: 'Août 2026' })).toBeVisible()
+    await expect(page.getByText(/août 2025$/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Relevés sur plusieurs jours' })).toBeVisible()
+    await expect(page.getByText('Relevé sur plusieurs jours', { exact: true })).toBeVisible()
   })
 
   test('the year view compares with last year at the same date', async ({ page }) => {
     await page.locator('label', { hasText: 'Année' }).click()
     await expect(page.getByTestId('year-total')).toHaveText(/\d+(,\d)?\s*mm/)
-    await expect(page.getByText(/à la même date/)).toBeVisible()
+    await expect(page.getByText(/2025 à la même date/)).toBeVisible()
     await expect(page.getByText('Mois le plus arrosé')).toBeVisible()
 
     await page.getByRole('link', { name: 'Année précédente' }).click()
-    await expect(
-      page.getByRole('heading', { level: 1, name: String(new Date().getFullYear() - 1) }),
-    ).toBeVisible()
-    await expect(page).toHaveURL(new RegExp(`#/history/year/${new Date().getFullYear() - 1}$`))
+    await expect(page.getByRole('heading', { level: 1, name: '2025' })).toBeVisible()
+    await expect(page).toHaveURL(/#\/history\/year\/2025$/)
+    await expect(page.getByRole('button', { name: 'Année précédente' })).toBeDisabled()
+  })
+
+  test('switching to the year view keeps the year looked at', async ({ page }) => {
+    await page.goto('/?demo#/history/month/2025-03')
+    await page.locator('label', { hasText: 'Année' }).click()
+    await expect(page).toHaveURL(/#\/history\/year\/2025$/)
   })
 
   test('a lower rainy-day threshold counts more rainy days', async ({ page }) => {
-    await page.locator('label', { hasText: 'Année' }).click()
-    const tile = page.getByText('Jours de pluie').locator('..')
-    const before = Number((await tile.innerText()).match(/\d+/)![0])
+    const rainyDays = async () => {
+      await expect(page.getByTestId('year-total')).toBeVisible()
+      const tile = page.getByText('Jours de pluie').locator('..')
+      return Number((await tile.innerText()).match(/\d+/)![0])
+    }
+    await page.goto('/?demo#/history/year/2025')
+    const before = await rainyDays()
 
     await page.goto('/?demo#/settings')
     await page
       .locator('label')
       .filter({ has: page.getByRole('radio', { name: '0,2 mm', exact: true }) })
       .click()
-    await page.goto('/?demo#/history/year')
-    await expect
-      .poll(async () => Number((await tile.innerText()).match(/\d+/)![0]))
-      .toBeGreaterThan(before)
+    await expect(page.getByRole('radio', { name: '0,2 mm', exact: true })).toBeChecked()
+    await page.goto('/?demo#/history/year/2025')
+    await expect.poll(rainyDays).toBeGreaterThan(before)
   })
 })
 

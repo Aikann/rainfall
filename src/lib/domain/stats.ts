@@ -48,6 +48,8 @@ export type DayEntry = {
   status: DayStatus
   /** Attributed total; 0 for days only known dry; `null` when unknown. */
   amountMm: number | null
+  /** Covered by a multi-day reading with rain: the day had a reading, its own amount is unknown. */
+  inMultiDay: boolean
 }
 
 /** A multi-day reading, shown apart from the daily series. */
@@ -132,6 +134,7 @@ function summarize(ctx: Context, month: MonthKey): MonthSummary {
       day,
       status: dayStatus(record, ctx.thresholdMm),
       amountMm: dailyAmountMm(record, ctx.thresholdMm),
+      inMultiDay: record?.coveredByRainyMultiDay ?? false,
     }
   })
   const counted = ctx.active.filter((r) => assignedMonth(r) === month)
@@ -224,25 +227,49 @@ export function compareMonthWithPreviousYear(
 }
 
 /**
- * Figures from 1 January to `date` included. Readings counting in earlier
- * months count fully. In the month of `date`, a non-multi-day reading counts
- * if its day is on or before `date`; a multi-day reading if `date` is the last
- * day of the month, or else if at least half of its interval lies before the
- * end of `date` (ties → the earlier period).
+ * Figures from the first day of `firstMonth` to `date` included. Readings
+ * counting in earlier months of the span count fully. In the month of `date`,
+ * a non-multi-day reading counts if its day is on or before `date`; a
+ * multi-day reading if `date` is the last day of the month, or else if at
+ * least half of its interval lies before the end of `date` (ties → the
+ * earlier period).
  */
-function yearToDateFigures(ctx: Context, date: DayKey): PeriodFigures {
-  const { year, day } = parseDayKey(date)
+function toDateFigures(ctx: Context, firstMonth: MonthKey, date: DayKey): PeriodFigures {
+  const { day } = parseDayKey(date)
   const month = monthOfDay(date)
   const endOfMonth = day === daysInMonth(month)
   const cutoff = startOfDayMs(addDays(date, 1))
   const counted = ctx.active.filter((r) => {
     const assigned = assignedMonth(r)
-    if (assigned < `${year}-01` || assigned > month) return false
+    if (assigned < firstMonth || assigned > month) return false
     if (assigned < month || endOfMonth) return true
     if (!isMultiDay(r)) return majorityDay(r) <= date
     return 2 * (Math.min(toMs(r.end), cutoff) - toMs(r.start)) >= durationMs(r)
   })
-  return figures(ctx, dayKey(year, 1, 1), date, counted)
+  return figures(ctx, `${firstMonth}-01`, date, counted)
+}
+
+/** The same calendar date a year earlier; 29 February maps to 28 February. */
+function sameDateLastYear(date: DayKey): DayKey {
+  const { year, month, day } = parseDayKey(date)
+  return dayKey(year - 1, month, Math.min(day, daysInMonth(monthKey(year - 1, month))))
+}
+
+/**
+ * Rule 8, current month: from the 1st of the month of `date` to `date`,
+ * compared with the same days of the previous year (so a month in progress
+ * is not compared with a whole month).
+ */
+export function compareMonthToDate(
+  readings: readonly Reading[],
+  date: DayKey,
+  thresholdMm: number,
+): Comparison {
+  const ctx = context(readings, thresholdMm)
+  const previousDate = sameDateLastYear(date)
+  const current = toDateFigures(ctx, monthOfDay(date), date)
+  const previous = toDateFigures(ctx, monthOfDay(previousDate), previousDate)
+  return { current, previous, differenceMm: difference(current, previous) }
 }
 
 /**
@@ -255,10 +282,23 @@ export function compareYearToDate(
   thresholdMm: number,
 ): Comparison {
   const ctx = context(readings, thresholdMm)
-  const { year, month, day } = parseDayKey(date)
-  const previousMonth = monthKey(year - 1, month)
-  const previousDate = dayKey(year - 1, month, Math.min(day, daysInMonth(previousMonth)))
-  const current = yearToDateFigures(ctx, date)
-  const previous = yearToDateFigures(ctx, previousDate)
+  const previousDate = sameDateLastYear(date)
+  const current = toDateFigures(ctx, `${parseDayKey(date).year}-01`, date)
+  const previous = toDateFigures(ctx, `${parseDayKey(previousDate).year}-01`, previousDate)
   return { current, previous, differenceMm: difference(current, previous) }
+}
+
+/**
+ * Rule 8: the last day a period "to date" runs to. Today's rain is usually
+ * read tomorrow morning, so today counts only once its status is known;
+ * otherwise the comparison stops at yesterday (never comparing an empty
+ * today with a full day of the previous year).
+ */
+export function lastDayWithData(
+  readings: readonly Reading[],
+  today: DayKey,
+  thresholdMm: number,
+): DayKey {
+  const status = dayStatus(buildDayRecords(readings).get(today), thresholdMm)
+  return status === 'unknown' ? addDays(today, -1) : today
 }

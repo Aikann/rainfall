@@ -49,6 +49,7 @@ export function demoReadings(until: Date, seed = 42): Reading[] {
     // A summer holiday: one reading for two weeks; a week in spring not covered at all.
     if (month === 7 && day === 1) {
       const back = new Date(start.getFullYear(), 7, 15, 10, 0)
+      if (back > until) break
       add(start, back, roundMm(8 + rand() * 20), { comment: 'Retour de vacances' })
       start = back
       continue

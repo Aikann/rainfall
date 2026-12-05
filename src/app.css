@@ -15,17 +15,15 @@
   --color-error: #b3261e;
   --color-error-tint: #fdecea;
   --color-error-text: #7a1712;
-  --color-comparison: #e8833a; /* previous year, bars only */
+  --color-comparison: #c4620f; /* previous year, bars: 4.1:1 on white */
   --color-comparison-text: #b4500a; /* previous year, text */
   --color-success: #1e6b3a;
   --color-warning: #b4500a;
   --color-warning-tint: #fff1e0;
-  --color-previous: #e8833a; /* previous-year bars */
-  --color-multi-day: #9db8dc;
   --color-border: #c9d4e3;
   --color-border-strong: #6b7f99; /* input outlines, >= 3:1 on white */
   --color-track: #dde5ef;
-  --color-multi-day: #9db8dc;
+  --color-multi-day: #6f95c9; /* days inside a multi-day reading, 3.1:1 on white */
   --color-on-primary: #ffffff;
 
   /* Typography */

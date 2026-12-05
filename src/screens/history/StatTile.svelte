@@ -13,6 +13,7 @@
 <style>
   p {
     margin: 0;
+    overflow-wrap: anywhere;
   }
 
   .label {
@@ -21,7 +22,7 @@
   }
 
   .value {
-    font-size: 1.6rem;
+    font-size: var(--text-title-sm);
     font-weight: 700;
     line-height: 1.2;
   }

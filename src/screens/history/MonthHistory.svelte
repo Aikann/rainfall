@@ -1,13 +1,18 @@
 <script lang="ts">
   import { app } from '../../lib/app-store.svelte'
-  import BarChart from '../../lib/charts/BarChart.svelte'
+  import BarChart, { type ChartValue } from '../../lib/charts/BarChart.svelte'
+  import ChartLegend, { type LegendItem } from '../../lib/charts/ChartLegend.svelte'
   import { clock } from '../../lib/clock.svelte'
   import {
+    compareMonthToDate,
     compareMonthWithPreviousYear,
     dayKeyOf,
+    lastDayWithData,
+    monthOfDay,
     parseDayKey,
     parseMonthKey,
     summarizeMonth,
+    type DayEntry,
     type MonthKey,
   } from '../../lib/domain'
   import { formatAmount } from '../../lib/format'
@@ -18,40 +23,62 @@
   let { month }: { month: MonthKey } = $props()
 
   let threshold = $derived(app.settings.rainyDayThresholdMm)
-  let summary = $derived(summarizeMonth(app.readings, month, threshold))
-  let comparison = $derived(compareMonthWithPreviousYear(app.readings, month, threshold))
   let today = $derived(dayKeyOf(clock.now))
-  let isCurrent = $derived(today.startsWith(month))
+  let isCurrent = $derived(monthOfDay(today) === month)
+  let summary = $derived(summarizeMonth(app.readings, month, threshold))
 
-  const monthName = (key: MonthKey) => {
-    const { year, month: m } = parseMonthKey(key)
-    return new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(new Date(year, m - 1, 1))
-  }
+  // The month in progress is compared with the same days of last year.
+  let comparison = $derived.by(() => {
+    if (!isCurrent) return compareMonthWithPreviousYear(app.readings, month, threshold)
+    const last = lastDayWithData(app.readings, today, threshold)
+    return monthOfDay(last) === month ? compareMonthToDate(app.readings, last, threshold) : null
+  })
+
+  const { year, month: m } = $derived(parseMonthKey(month))
+  let monthName = $derived(
+    new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(new Date(year, m - 1, 1)),
+  )
+  let sentence = $derived(
+    comparison &&
+      comparisonSentence(
+        comparison,
+        `${monthName} ${year - 1}${isCurrent ? ' à la même date' : ''}`,
+      ),
+  )
+
   const dayLabel = (day: string) => {
-    const { year, month: m, day: d } = parseDayKey(day)
+    const { year: y, month: mo, day: d } = parseDayKey(day)
     return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' }).format(
-      new Date(year, m - 1, d),
+      new Date(y, mo - 1, d),
     )
   }
 
-  let previousName = $derived(`${monthName(month)} ${parseMonthKey(month).year - 1}`)
-  let sentence = $derived(comparisonSentence(comparison, previousName))
+  function valueOf(d: DayEntry): ChartValue {
+    if (d.amountMm !== null) return d.amountMm
+    if (d.inMultiDay) return 'multi-day'
+    // Today is usually read tomorrow morning: not "missing" yet.
+    return d.day >= today ? 'future' : 'unknown'
+  }
 
+  let values = $derived(summary.days.map(valueOf))
   let groups = $derived(
-    summary.days.map((d) => {
+    summary.days.map((d, i) => {
       const n = parseDayKey(d.day).day
       return {
         label: n === 1 || n % 10 === 0 ? String(n) : '',
         longLabel: dayLabel(d.day),
-        values: [d.day > today ? undefined : d.amountMm],
+        values: [values[i]],
       }
     }),
   )
+  let missingDays = $derived(values.filter((v) => v === 'unknown').length)
+  let multiDays = $derived(values.filter((v) => v === 'multi-day').length)
 
-  /** Days already past (or today) without any known amount. */
-  let missingDays = $derived(
-    summary.days.filter((d) => d.day <= today && d.status === 'unknown').length,
-  )
+  let legend = $derived<LegendItem[]>([
+    { label: 'Pluie du jour', kind: 'bar', color: 'var(--color-primary)' },
+    ...(multiDays > 0 ? [{ label: 'Relevé sur plusieurs jours', kind: 'multi-day' as const }] : []),
+    ...(missingDays > 0 ? [{ label: 'Pas de relevé', kind: 'unknown' as const }] : []),
+  ])
 
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' }).format(new Date(iso))
@@ -59,24 +86,27 @@
 
 <section class="total" aria-label="Total du mois">
   {#if summary.totalMm === null}
-    <p class="none">Pas de relevé ce mois-ci</p>
+    <p class="none">
+      {isCurrent ? 'Pas encore de relevé ce mois-ci' : 'Pas de relevé ce mois-ci'}
+    </p>
   {:else}
     <p class="figure" data-testid="month-total">
       {formatAmount(summary.totalMm)}<span class="unit">mm</span>
     </p>
-    {#if sentence}<p class="comparison">{sentence}{isCurrent ? ' (mois en cours)' : ''}</p>{/if}
+    {#if sentence}<p class="comparison">{sentence}</p>{/if}
   {/if}
 </section>
 
 <Card padding="compact">
   <BarChart
-    title="Pluie par jour"
+    title={`Pluie par jour, ${monthName} ${year}`}
     series={[{ name: 'Pluie', color: 'var(--color-primary)' }]}
     {groups}
   />
+  <ChartLegend items={legend} />
   {#if missingDays > 0}
     <p class="note">
-      {missingDays === 1 ? '1 jour sans relevé' : `${missingDays} jours sans relevé`} (pointillés)
+      {missingDays === 1 ? '1 jour sans relevé' : `${missingDays} jours sans relevé`}
     </p>
   {/if}
 </Card>
@@ -128,8 +158,7 @@
     margin-left: 0.15em;
   }
 
-  .comparison,
-  .none {
+  .comparison {
     font-size: var(--text-base);
     color: var(--color-text-muted);
   }
@@ -137,7 +166,6 @@
   .none {
     font-size: var(--text-title-sm);
     font-weight: 700;
-    color: var(--color-text);
   }
 
   .note {
@@ -170,5 +198,9 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+  }
+
+  :global(:root[data-text-size='x-large']) .tiles {
+    grid-template-columns: 1fr;
   }
 </style>

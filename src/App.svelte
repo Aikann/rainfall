@@ -48,10 +48,10 @@
 
 <div class="app">
   {#if app.demo}
-    <p class="demo-banner">
-      Mode démonstration : données fictives.
-      <a href={location.pathname}>Quitter</a>
-    </p>
+    <div class="demo-banner">
+      <p>Mode démonstration : données fictives</p>
+      <a href={location.pathname}>Revenir à mes relevés</a>
+    </div>
   {/if}
   <main bind:this={main} class:with-tabs={tab !== null}>
     {#if !app.ready}
@@ -87,18 +87,28 @@
 
 <style>
   .demo-banner {
-    margin: 0;
-    padding: 8px var(--page-padding);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 16px;
+    padding: 6px var(--page-padding);
     background: var(--color-warning-tint);
-    color: var(--color-text);
     font-size: var(--text-secondary);
     font-weight: 700;
     text-align: center;
   }
 
+  .demo-banner p {
+    margin: 0;
+  }
+
   .demo-banner a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-min);
+    padding: 0 12px;
     color: var(--color-primary);
-    margin-left: 0.4em;
   }
 
   .app {

@@ -30,13 +30,14 @@
     return monthOfDay(dayKeyOf(oldest))
   })
 
-  let selected = $derived(
-    period && (view === 'month' ? period <= currentMonth : period <= currentYear)
-      ? period
-      : view === 'month'
-        ? currentMonth
-        : currentYear,
-  )
+  let firstYear = $derived(firstMonth.slice(0, 4))
+
+  /** The period in the address, kept between the first one with data and the current one. */
+  let selected = $derived.by(() => {
+    const [first, last] = view === 'month' ? [firstMonth, currentMonth] : [firstYear, currentYear]
+    if (!period || period > last) return last
+    return period < first ? first : period
+  })
 
   function shift(key: string, delta: number): string {
     if (view === 'year') return String(Number(key) + delta)
@@ -46,17 +47,19 @@
 
   let previous = $derived(shift(selected, -1))
   let next = $derived(shift(selected, 1))
-  let hasPrevious = $derived(
-    view === 'month' ? previous >= firstMonth : previous >= firstMonth.slice(0, 4),
-  )
+  let hasPrevious = $derived(view === 'month' ? previous >= firstMonth : previous >= firstYear)
   let hasNext = $derived(view === 'month' ? next <= currentMonth : next <= currentYear)
 
   function href(key: string): string {
     return routeHref({ name: 'history', view, period: key })
   }
 
+  /** Switching view keeps the year looked at: November 2024 → 2024 → November 2024. */
   function show(nextView: HistoryView) {
-    location.hash = routeHref({ name: 'history', view: nextView })
+    let nextPeriod: string | undefined
+    if (nextView === 'year') nextPeriod = selected.slice(0, 4)
+    else if (view === 'year' && selected !== currentYear) nextPeriod = `${selected}-12`
+    location.hash = routeHref({ name: 'history', view: nextView, period: nextPeriod })
   }
 
   let title = $derived.by(() => {

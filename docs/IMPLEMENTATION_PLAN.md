@@ -106,7 +106,10 @@ type Settings = {
    known day has an unknown total (never 0).
 8. **Comparisons**: year view compares with the previous year _at the same
    date_ (1 January → that date; 29 February → 28 February); month view
-   compares with the same month of the previous year. Year to date, a
+   compares with the same month of the previous year — for the month in
+   progress, with the same days only (1st → that date). "That date" is the
+   last day with data: today once it has a known status, otherwise
+   yesterday (today's rain is usually read tomorrow morning). Year to date, a
    multi-day reading of the date's month counts if at least half of its
    interval lies before the end of the date, or if the date ends the month.
 
