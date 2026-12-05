@@ -77,16 +77,16 @@ Tracked in the scoping discussion; decisions are recorded below as they are made
     overlaps, no input needed). Bounds can be edited manually; with no previous
     reading the start date is asked.
   - On entry the app asks whether the gauge was emptied since the last reading.
-    *No* → the new reading replaces the previous one (interval extended).
-    *Yes* → a new interval follows the previous one.
+    _No_ → the new reading replaces the previous one (interval extended).
+    _Yes_ → a new interval follows the previous one.
 - **Day attribution (Météo-France convention)**: a reading is attributed to the
   calendar day holding most of its interval (a reading at 8 am counts for the
   day before). Intervals spanning several days count in monthly/yearly totals
   but not in daily values; days only covered by them are neither rainy nor dry.
 - **Multi-day readings**: when a reading covers more than ~1.5 days, the app
-  asks once: "Did the rain fall only since yesterday?" *Yes* → previous days
-  are stored as dry (0 mm, flagged as *declared dry*) and the amount is
-  attributed by the day rule. *No / don't know* → kept as one multi-day
+  asks once: "Did the rain fall only since yesterday?" _Yes_ → previous days
+  are stored as dry (0 mm, flagged as _declared dry_) and the amount is
+  attributed by the day rule. _No / don't know_ → kept as one multi-day
   reading. A 0 mm multi-day reading makes all its days dry without asking.
 - **"No rain" shortcut**: a one-tap button on the home screen records 0 mm.
 - **Snow**: stored as water equivalent (mm) plus a "snow" flag; snow depth (cm)

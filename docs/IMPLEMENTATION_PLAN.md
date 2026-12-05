@@ -20,44 +20,44 @@
 
 ## Tech stack
 
-| Concern | Choice |
-| --- | --- |
-| Language / UI | TypeScript, Svelte 5, Vite |
-| Routing | Hash-based (`#/history`), safe on GitHub Pages |
-| Charts | Hand-made SVG components (no chart library) |
-| Local storage | IndexedDB through the `idb` wrapper |
-| PWA | `vite-plugin-pwa` (manifest, service worker, offline cache) |
-| Font | Atkinson Hyperlegible, self-hosted (`@fontsource`), works offline |
-| Online backup | Google Apps Script web app bound to a Google Sheet (`apps-script/`) |
-| Unit tests | Vitest (+ `fake-indexeddb` for storage) |
-| End-to-end tests | Playwright, WebKit engine, iPhone viewport, mocked backup |
-| CI / hosting | GitHub Actions → GitHub Pages on every push to `main` |
-| Phone testing | `npm run tunnel` (Cloudflare quick tunnel, HTTPS) or the Pages URL |
+| Concern          | Choice                                                              |
+| ---------------- | ------------------------------------------------------------------- |
+| Language / UI    | TypeScript, Svelte 5, Vite                                          |
+| Routing          | Hash-based (`#/history`), safe on GitHub Pages                      |
+| Charts           | Hand-made SVG components (no chart library)                         |
+| Local storage    | IndexedDB through the `idb` wrapper                                 |
+| PWA              | `vite-plugin-pwa` (manifest, service worker, offline cache)         |
+| Font             | Atkinson Hyperlegible, self-hosted (`@fontsource`), works offline   |
+| Online backup    | Google Apps Script web app bound to a Google Sheet (`apps-script/`) |
+| Unit tests       | Vitest (+ `fake-indexeddb` for storage)                             |
+| End-to-end tests | Playwright, WebKit engine, iPhone viewport, mocked backup           |
+| CI / hosting     | GitHub Actions → GitHub Pages on every push to `main`               |
+| Phone testing    | `npm run tunnel` (Cloudflare quick tunnel, HTTPS) or the Pages URL  |
 
 ## Data model
 
 ```ts
 type Reading = {
-  id: string;              // UUID, generated on the device
-  start: string;           // ISO datetime: start of the collection interval
-  end: string;             // ISO datetime: when the gauge was read
-  amountMm: number;        // water equivalent, 0.1 mm precision, >= 0
-  kind: 'measured' | 'declared-dry';
-  snow: boolean;           // precipitation was (partly) snow
-  snowDepthCm?: number;    // optional
-  comment?: string;        // free text, stored even if unused by the UI
-  createdAt: string;
-  updatedAt: string;
-  deleted: boolean;        // soft delete
-};
+  id: string // UUID, generated on the device
+  start: string // ISO datetime: start of the collection interval
+  end: string // ISO datetime: when the gauge was read
+  amountMm: number // water equivalent, 0.1 mm precision, >= 0
+  kind: 'measured' | 'declared-dry'
+  snow: boolean // precipitation was (partly) snow
+  snowDepthCm?: number // optional
+  comment?: string // free text, stored even if unused by the UI
+  createdAt: string
+  updatedAt: string
+  deleted: boolean // soft delete
+}
 
 type Settings = {
-  firstName: string;
-  rainyDayThresholdMm: number;   // default 1
-  textSize: 'normal' | 'large' | 'x-large';  // default 'large'
-  backup?: { url: string; secret: string };  // from the setup code
-  location?: { latitude: number; longitude: number };  // phase 2
-};
+  firstName: string
+  rainyDayThresholdMm: number // default 1
+  textSize: 'normal' | 'large' | 'x-large' // default 'large'
+  backup?: { url: string; secret: string } // from the setup code
+  location?: { latitude: number; longitude: number } // phase 2
+}
 ```
 
 ### Domain rules (step 1 implements and tests all of them)
@@ -67,7 +67,7 @@ type Settings = {
    With no previous reading, the start must be given by the user.
 3. **Gauge not emptied**: the new reading replaces the previous one; its
    interval runs from the previous `start` to now (previous is soft-deleted).
-4. **Multi-day readings**: an interval longer than 36 h is *multi-day*.
+4. **Multi-day readings**: an interval longer than 36 h is _multi-day_.
    - If the user answers "rain fell only since yesterday": split into a
      `declared-dry` reading of 0 mm from `start` to yesterday 00:00, and a
      `measured` reading from yesterday 00:00 to `end` holding the amount.
@@ -79,8 +79,8 @@ type Settings = {
    or `unknown` (no reading, or only covered by a multi-day reading with rain).
 7. **Totals**: month/year totals include multi-day readings, assigned to the
    period holding most of their interval; daily charts show them separately.
-8. **Comparisons**: year view compares with the previous year *at the same
-   date*; month view compares with the same month of the previous year.
+8. **Comparisons**: year view compares with the previous year _at the same
+   date_; month view compares with the same month of the previous year.
 
 ## Backup protocol (step 6)
 
@@ -92,7 +92,7 @@ type Settings = {
   - `putSettings` `{ settings }` (without `backup`);
   - `summary` → `{ count, lastUpdatedAt }`;
   - `export` → `{ readings, settings }` for a restore.
-- The secret lives in the script's *Script Properties*, never in the repo.
+- The secret lives in the script's _Script Properties_, never in the repo.
 - Sheet `readings`, one row per reading, columns: `id`, `start`, `end`,
   `amount_mm`, `kind`, `snow`, `snow_depth_cm`, `comment`, `created_at`,
   `updated_at`, `deleted`. Sheet `settings`: `key`, `value`. A `setup()`
@@ -167,7 +167,7 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
 - Setup-code generator page for the maintainer (dev-only route or script).
 - Outbox sync, status indicator, loss detection (summary vs. local) and restore.
 - Tests: protocol client against a fake server; script logic unit-tested.
-- **Maintainer check**: create the *test* Google Sheet with the procedure,
+- **Maintainer check**: create the _test_ Google Sheet with the procedure,
   configure the phone, record, wipe local data, restore.
 
 ### Step 7 — Hardening and release
