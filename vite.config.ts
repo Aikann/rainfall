@@ -53,5 +53,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
+    // Day computations use local time: pin the zone so tests (DST included)
+    // behave the same on every machine and in CI.
+    env: { TZ: 'Europe/Paris' },
   },
 })
