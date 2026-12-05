@@ -147,3 +147,22 @@ export function fromDatetimeLocal(value: string): Date | null {
 export function formatDayCount(days: number): string {
   return days === 1 ? '1 jour' : `${days} jours`
 }
+
+/**
+ * A reading's interval in full, for lists: `du lundi 2 à 7 h 45 au mardi 3 à 8 h 10`,
+ * `du samedi 30 novembre à 8 h au mardi 3 décembre à 8 h` (months shown when they
+ * differ), or `le mardi 3, de 7 h 45 à 18 h` within one day.
+ */
+export function formatInterval(start: Date, end: Date): string {
+  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth()
+  const day = (date: Date) =>
+    new Intl.DateTimeFormat('fr-FR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: sameMonth ? undefined : 'long',
+    }).format(date)
+  if (sameMonth && start.getDate() === end.getDate()) {
+    return `le ${day(end)}, de ${formatTime(start)} à ${formatTime(end)}`
+  }
+  return `du ${day(start)} à ${formatTime(start)} au ${day(end)} à ${formatTime(end)}`
+}

@@ -5,6 +5,7 @@ import {
   formatLongDate,
   formatDateTime,
   formatDayCount,
+  formatInterval,
   formatMoment,
   formatMomentAfterDe,
   formatMonthYear,
@@ -136,6 +137,18 @@ describe('moments and dates', () => {
     expect(formatWeekdayAndDay(new Date(2026, 11, 1, 8, 10))).toBe('Mardi 1')
     expect(formatDayCount(1)).toBe('1 jour')
     expect(formatDayCount(3)).toBe('3 jours')
+  })
+
+  it('writes a reading interval in full', () => {
+    expect(formatInterval(new Date(2026, 11, 1, 7, 45), new Date(2026, 11, 2, 8, 10))).toBe(
+      'du mardi 1 à 7 h 45 au mercredi 2 à 8 h 10',
+    )
+    expect(formatInterval(new Date(2026, 10, 30, 8, 0), new Date(2026, 11, 2, 8, 0))).toBe(
+      'du lundi 30 novembre à 8 h au mercredi 2 décembre à 8 h',
+    )
+    expect(formatInterval(new Date(2026, 11, 2, 7, 45), new Date(2026, 11, 2, 18, 0))).toBe(
+      'le mercredi 2, de 7 h 45 à 18 h',
+    )
   })
 
   it('round-trips datetime-local input values in local time', () => {
