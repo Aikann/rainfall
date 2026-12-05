@@ -3,6 +3,8 @@
  * without any server rewrite and survive the service worker cache.
  */
 
+import type { Place } from './domain'
+
 export type HistoryView = 'month' | 'year'
 
 export type Route =
@@ -18,6 +20,14 @@ export type Route =
   | { name: 'backup' }
   /** Maintainer tool: builds a setup code from the script address and secret. Not linked. */
   | { name: 'setup-code' }
+  /** Open-Meteo: home and favourite towns. */
+  | { name: 'elsewhere' }
+  /** One town; its name travels in the address so towns found by search work too. */
+  | { name: 'place'; place: Place }
+  /** Search a town to add to the favourites. */
+  | { name: 'add-place' }
+  /** Search the home's town (from the settings). */
+  | { name: 'home-place' }
 
 export type RouteName = Route['name']
 
@@ -38,6 +48,14 @@ export function parseRoute(hash: string): Route {
     const valid = second === 'month' ? /^\d{4}-(0[1-9]|1[0-2])$/ : /^\d{4}$/
     return valid.test(period) ? { name: 'history', view: second, period } : HOME
   }
+  if (first === 'elsewhere' && second !== undefined) {
+    if (second === 'add') return rest.length === 0 ? { name: 'add-place' } : HOME
+    const place = parsePlaceSegments(second, rest)
+    return place ? { name: 'place', place } : HOME
+  }
+  if (first === 'settings' && second === 'home') {
+    return rest.length === 0 ? { name: 'home-place' } : HOME
+  }
   if (first === 'readings' && second !== undefined) {
     return rest.length === 0 ? { name: 'edit', id: decodeURIComponent(second) } : HOME
   }
@@ -49,6 +67,7 @@ export function parseRoute(hash: string): Route {
     case 'settings':
     case 'backup':
     case 'setup-code':
+    case 'elsewhere':
       return { name: first }
     default:
       return HOME
@@ -64,6 +83,17 @@ export function routeHref(route: Route): string {
       return `#/history/${route.view}${route.period ? `/${route.period}` : ''}`
     case 'edit':
       return `#/readings/${encodeURIComponent(route.id)}`
+    case 'place': {
+      const { latitude, longitude, name, region } = route.place
+      const parts = [`${latitude},${longitude}`]
+      if (name) parts.push(encodeURIComponent(name))
+      if (name && region) parts.push(encodeURIComponent(region))
+      return `#/elsewhere/${parts.join('/')}`
+    }
+    case 'add-place':
+      return '#/elsewhere/add'
+    case 'home-place':
+      return '#/settings/home'
     default:
       return `#/${route.name}`
   }
@@ -80,17 +110,43 @@ export const hrefs = {
   settings: routeHref({ name: 'settings' }),
   backup: routeHref({ name: 'backup' }),
   edit: (id: string) => routeHref({ name: 'edit', id }),
+  elsewhere: routeHref({ name: 'elsewhere' }),
+  addPlace: routeHref({ name: 'add-place' }),
+  homePlace: routeHref({ name: 'home-place' }),
+  place: (place: Place) => routeHref({ name: 'place', place }),
 } as const
 
+/** `48.39,-4.49` [/ name [/ region]] → a place; `undefined` when malformed. */
+function parsePlaceSegments(coordinates: string, rest: string[]): Place | undefined {
+  if (rest.length > 2) return undefined
+  const match = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(coordinates)
+  if (!match) return undefined
+  const latitude = Number(match[1])
+  const longitude = Number(match[2])
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return undefined
+  const place: Place = { latitude, longitude }
+  try {
+    if (rest[0]) place.name = decodeURIComponent(rest[0])
+    if (rest[1]) place.region = decodeURIComponent(rest[1])
+  } catch {
+    return undefined
+  }
+  return place
+}
+
 /** Screens that show the bottom tab bar, and which tab they highlight. */
-export type Tab = 'home' | 'history' | 'readings'
+export type Tab = 'home' | 'history' | 'readings' | 'elsewhere'
 
 export function tabOf(route: Route): Tab | null {
   switch (route.name) {
     case 'home':
     case 'history':
     case 'readings':
+    case 'elsewhere':
       return route.name
+    case 'place':
+    case 'add-place':
+      return 'elsewhere'
     default:
       return null
   }

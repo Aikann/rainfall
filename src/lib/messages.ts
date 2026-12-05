@@ -1,6 +1,7 @@
 /** French messages for errors shown to the user. */
 import type { BackupErrorKind } from './backup'
 import type { ValidationError } from './domain'
+import type { WeatherErrorKind } from './weather/open-meteo'
 
 export function describeValidationError(error: ValidationError): string {
   switch (error.code) {
@@ -34,4 +35,18 @@ export function describeBackupError(kind: BackupErrorKind): string {
     case 'conflict':
       return 'Des relevés de la sauvegarde se chevauchent avec ceux du téléphone : rien n’a été modifié.'
   }
+}
+
+/** Why Open-Meteo estimates cannot be shown. */
+export function describeWeatherError(kind: WeatherErrorKind): string {
+  return kind === 'offline'
+    ? 'Pas de connexion : les estimations s’afficheront au retour du réseau.'
+    : 'Open-Meteo ne répond pas pour le moment. Nouvel essai plus tard.'
+}
+
+/** Why the town search did not work. */
+export function describeSearchError(kind: WeatherErrorKind): string {
+  return kind === 'offline'
+    ? 'Pas de connexion : la recherche reprendra au retour du réseau.'
+    : 'La recherche ne répond pas pour le moment. Réessayez un peu plus tard.'
 }

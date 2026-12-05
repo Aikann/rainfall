@@ -25,6 +25,7 @@
   --color-border-strong: #6b7f99; /* input outlines, >= 3:1 on white */
   --color-track: #dde5ef;
   --color-multi-day: #6f95c9; /* days inside a multi-day reading, 3.1:1 on white */
+  --color-estimate: #7d8ca3; /* Open-Meteo estimates, bars and marks: 3.4:1 on white */
   --color-on-primary: #ffffff;
 
   /* Typography */

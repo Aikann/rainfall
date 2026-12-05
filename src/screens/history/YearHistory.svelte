@@ -10,10 +10,23 @@
     lastDayWithData,
     monthOfDay,
     parseMonthKey,
+    monthlyTotals,
     summarizeYear,
+    totalBetween,
   } from '../../lib/domain'
   import { formatAmount } from '../../lib/format'
+  import {
+    ESTIMATE_LABEL,
+    estimateRange,
+    estimateStatus,
+    isComplete,
+    unavailableText,
+    yearEstimateText,
+  } from '../../lib/history-estimate'
   import { comparisonText } from '../../lib/history-text'
+  import type { ChartSeries } from '../../lib/charts/BarChart.svelte'
+  import type { LegendItem } from '../../lib/charts/ChartLegend.svelte'
+  import { placeRain } from '../../lib/weather/rain.svelte'
   import ComparisonChip from './ComparisonChip.svelte'
   import CountUp from '../../lib/ui/CountUp.svelte'
   import StatTile from './StatTile.svelte'
@@ -49,6 +62,22 @@
 
   const valueOf = (total: number | null): ChartValue => total ?? 'unknown'
 
+  // Open-Meteo at home: a mark per month (no third bar), none before 2022.
+  let home = $derived(app.settings.location)
+  let range = $derived(estimateRange(dayKey(year, 1, 1), dayKey(year, 12, 31), today))
+  let request = $derived(home && range ? placeRain(home, range.from, range.to) : null)
+  let estimateTotal = $derived(
+    request && range ? totalBetween(request.rain, range.from, range.to) : null,
+  )
+  let estimate = $derived(
+    request && range && estimateTotal
+      ? estimateStatus(request, isComplete(estimateTotal, range))
+      : null,
+  )
+  let marks = $derived(
+    request && range && estimate === 'ready' ? monthlyTotals(request.rain, year, range.to) : null,
+  )
+
   let groups = $derived(
     summary.months.map((m, i) => ({
       label: INITIALS[i],
@@ -56,9 +85,31 @@
       values: [
         m.month > currentMonth ? ('future' as const) : valueOf(m.totalMm),
         valueOf(previousSummary.months[i].totalMm),
+        ...(marks ? [marks[i]] : []),
       ],
     })),
   )
+  let series = $derived<ChartSeries[]>([
+    { name: String(year), color: 'var(--gradient-bar)' },
+    { name: String(year - 1), color: 'var(--color-comparison)' },
+    ...(marks
+      ? [
+          {
+            name: ESTIMATE_LABEL,
+            color: 'var(--color-estimate)',
+            kind: 'mark' as const,
+            id: 'estimate',
+          },
+        ]
+      : []),
+  ])
+  let legend = $derived<LegendItem[]>([
+    { label: String(year), kind: 'bar', color: 'var(--gradient-bar)' },
+    { label: String(year - 1), kind: 'bar', color: 'var(--color-comparison)' },
+    ...(marks
+      ? [{ label: ESTIMATE_LABEL, kind: 'mark' as const, color: 'var(--color-estimate)' }]
+      : []),
+  ])
 </script>
 
 <section class="total" aria-label="Total de l’année">
@@ -74,21 +125,26 @@
   {/if}
 </section>
 
+{#if home && !range && isCurrent}
+  <!-- 1 January: no finished day yet. -->
+  <p class="estimate" data-testid="year-estimate">{ESTIMATE_LABEL} : pas encore d’estimation</p>
+{:else if estimate}
+  <p class="estimate" data-testid="year-estimate">
+    {#if estimate === 'loading'}
+      {ESTIMATE_LABEL} : chargement…
+    {:else if estimate === 'unavailable'}
+      {unavailableText(request?.error)}
+    {:else if estimateTotal?.totalMm != null}
+      {yearEstimateText(estimateTotal.totalMm, isCurrent)}
+    {:else}
+      {ESTIMATE_LABEL} : pas d’estimation
+    {/if}
+  </p>
+{/if}
+
 <Card padding="compact">
-  <BarChart
-    title={`Pluie par mois, ${year} comparé à ${year - 1}`}
-    series={[
-      { name: String(year), color: 'var(--gradient-bar)' },
-      { name: String(year - 1), color: 'var(--color-comparison)' },
-    ]}
-    {groups}
-  />
-  <ChartLegend
-    items={[
-      { label: String(year), kind: 'bar', color: 'var(--gradient-bar)' },
-      { label: String(year - 1), kind: 'bar', color: 'var(--color-comparison)' },
-    ]}
-  />
+  <BarChart title={`Pluie par mois, ${year} comparé à ${year - 1}`} {series} {groups} />
+  <ChartLegend items={legend} />
 </Card>
 
 <div class="tiles">
@@ -126,6 +182,11 @@
   .none {
     font-size: var(--text-title-sm);
     font-weight: 700;
+  }
+
+  .estimate {
+    font-size: var(--text-secondary);
+    color: var(--color-text-muted);
   }
 
   .tiles {

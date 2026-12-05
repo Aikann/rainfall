@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { openApp } from './helpers.ts'
 
 const monthTitle = (date: Date) => {
@@ -70,6 +70,15 @@ test.describe('with demo data', () => {
     await expect(page.getByRole('button', { name: 'Année précédente' })).toBeDisabled()
   })
 
+  test('without a home town, a discreet link offers the Open-Meteo comparison', async ({
+    page,
+  }) => {
+    const invite = page.getByRole('link', { name: /Comparer avec Open-Meteo/ })
+    await expect(invite).toBeVisible()
+    await expect(invite).toHaveAttribute('href', '#/settings/home')
+    await expect(page.locator('[data-series="estimate"]')).toHaveCount(0)
+  })
+
   test('switching to the year view keeps the year looked at', async ({ page }) => {
     await page.goto('/?demo#/history/month/2025-03')
     await page.locator('label', { hasText: 'Année' }).click()
@@ -93,6 +102,128 @@ test.describe('with demo data', () => {
     await expect(page.getByRole('radio', { name: '0,2 mm', exact: true })).toBeChecked()
     await page.goto('/?demo#/history/year/2025')
     await expect.poll(rainyDays).toBeGreaterThan(before)
+  })
+})
+
+test.describe('compared with Open-Meteo', () => {
+  // The app's service worker would let requests bypass page.route.
+  test.use({ serviceWorkers: 'block' })
+
+  const NOW = new Date(2026, 10, 20, 12, 0)
+  const TODAY = '2026-11-20'
+  /** Every day of every place gets this estimate. */
+  const DAILY_MM = 2
+  const DAY_MS = 86_400_000
+
+  const utc = (day: string) => Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10))
+  const days = (from: string, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      new Date(utc(from) + i * DAY_MS).toISOString().slice(0, 10),
+    )
+
+  /** Open-Meteo's answer for the days asked (archive or recent days + forecast). */
+  function daily(url: URL) {
+    const start = url.searchParams.get('start_date')
+    const end = url.searchParams.get('end_date')
+    const time =
+      start && end
+        ? days(start, (utc(end) - utc(start)) / DAY_MS + 1)
+        : days(
+            new Date(utc(TODAY) - Number(url.searchParams.get('past_days')) * DAY_MS)
+              .toISOString()
+              .slice(0, 10),
+            Number(url.searchParams.get('past_days')) +
+              Number(url.searchParams.get('forecast_days')),
+          )
+    return { daily: { time, precipitation_sum: time.map(() => DAILY_MM) } }
+  }
+
+  /** Chooses a sample home town in the demo database, then reloads. */
+  async function setHomeTown(page: Page) {
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('rainfall-demo')
+          open.onerror = () => reject(open.error)
+          open.onsuccess = () => {
+            const db = open.result
+            const tx = db.transaction('settings', 'readwrite')
+            const store = tx.objectStore('settings')
+            const get = store.get('settings')
+            get.onsuccess = () => {
+              const location = { name: 'Brest', latitude: 48.39, longitude: -4.49 }
+              store.put({ ...(get.result ?? {}), location }, 'settings')
+            }
+            tx.oncomplete = () => {
+              db.close()
+              resolve()
+            }
+            tx.onerror = () => reject(tx.error)
+          }
+        }),
+    )
+    await page.reload()
+    await expect(page.getByTestId('month-total')).toBeVisible()
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(NOW)
+    await page.route(
+      (url) => url.hostname.endsWith('open-meteo.com'),
+      (route) =>
+        route.fulfill({
+          json: daily(new URL(route.request().url())),
+          headers: { 'Access-Control-Allow-Origin': '*' },
+        }),
+    )
+    await page.goto('/?demo#/history')
+    // The demo readings are stored: the database is ready to take the home town.
+    await expect(page.getByTestId('month-total')).toBeVisible()
+    await setHomeTown(page)
+  })
+
+  test('the month shows the estimate next to each day and compares the days read', async ({
+    page,
+  }) => {
+    const card = page.getByTestId('estimate-card')
+    await expect(card).toContainText('Open-Meteo (estimation) chez vous')
+    // 1 to 19 November: today is not over.
+    await expect(card.locator('.figure')).toHaveText(
+      new RegExp(`\\b${19 * DAILY_MM} mm\\sà ce jour`),
+    )
+    const comparison = card.getByText(/^Sur vos \d+ jours relevés : vous [\d,\s]+ mm/)
+    await expect(comparison).toBeVisible()
+    const read = Number((await comparison.innerText()).match(/Sur vos (\d+) jours/)![1])
+    await expect(comparison).toContainText(`Open-Meteo ${read * DAILY_MM} mm`)
+
+    // A grey bar beside each day so far, read or not.
+    await expect(page.locator('[data-series="estimate"]')).toHaveCount(19)
+    await expect(
+      page.locator('th[scope="col"]', { hasText: 'Open-Meteo (estimation)' }),
+    ).toBeAttached()
+  })
+
+  test('the year shows the estimate of each month as a mark', async ({ page }) => {
+    await page.locator('label', { hasText: 'Année' }).click()
+    // 323 days from 1 January to 19 November.
+    await expect(page.getByTestId('year-estimate')).toHaveText(
+      `Open-Meteo (estimation) : ${323 * DAILY_MM} mm à ce jour`,
+    )
+    // January to November.
+    await expect(page.locator('.mark[data-series="estimate"]')).toHaveCount(11)
+  })
+
+  test('offline, a quiet line replaces the estimate', async ({ page }) => {
+    await page.unrouteAll()
+    await page.route(
+      (url) => url.hostname.endsWith('open-meteo.com'),
+      (route) => route.abort('internetdisconnected'),
+    )
+    await page.goto('/?demo#/history/month/2026-10')
+    await expect(page.getByTestId('estimate-unavailable')).toHaveText(
+      'Estimation Open-Meteo indisponible hors connexion',
+    )
+    await expect(page.locator('[data-series="estimate"]')).toHaveCount(0)
   })
 })
 

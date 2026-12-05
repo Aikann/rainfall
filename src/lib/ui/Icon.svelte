@@ -6,16 +6,18 @@
     /** Size in em, so icons follow the text size. */
     size?: number
     strokeWidth?: number
+    /** Fill colour (e.g. a chosen star); none by default. */
+    fill?: string
   }
 
-  let { name, size = 1.4, strokeWidth = 2.2 }: Props = $props()
+  let { name, size = 1.4, strokeWidth = 2.2, fill = 'none' }: Props = $props()
 </script>
 
 <svg
   aria-hidden="true"
   focusable="false"
   viewBox="0 0 24 24"
-  fill="none"
+  {fill}
   stroke="currentColor"
   stroke-width={strokeWidth}
   stroke-linecap="round"

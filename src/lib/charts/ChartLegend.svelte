@@ -1,6 +1,11 @@
 <!-- Legend under a chart; decorative for screen readers (the table says it all). -->
 <script lang="ts">
-  export type LegendItem = { label: string; kind: 'bar' | 'unknown' | 'multi-day'; color?: string }
+  /** `bar`: a square of `color`; `mark`: a horizontal line of `color` (a `mark` series). */
+  export type LegendItem = {
+    label: string
+    kind: 'bar' | 'mark' | 'unknown' | 'multi-day'
+    color?: string
+  }
 
   let { items }: { items: LegendItem[] } = $props()
 </script>
@@ -46,6 +51,11 @@
       var(--color-border-strong) 0 3px,
       transparent 3px 5px
     );
+  }
+
+  .swatch.mark {
+    height: 5px;
+    border-radius: 3px;
   }
 
   .swatch.multi-day {
