@@ -92,7 +92,18 @@ Tracked in the scoping discussion; decisions are recorded below as they are made
 - **Rainy day threshold**: ≥ 1 mm by default, configurable in a secondary
   settings screen.
 - **Precision**: amounts entered with one decimal (gauge graduation unknown).
-- **Later**: daily reminder notifications.
+- **Screens** (mockups validated in principle): first launch (first name +
+  setup code), home ("Bonjour <first name>", last reading, month summary,
+  "Nouveau relevé" and "Pas de pluie" buttons), new reading, multi-day
+  question, history (month / year tabs), readings list (own tab, tap to edit),
+  settings (text size, backup status, advanced: rainy-day threshold, setup
+  code, restore).
+- **Amount entry**: − / + buttons (0.5 mm steps) by default; the numeric
+  keyboard only appears when the user taps the value to type it.
+- **First name**: asked at first launch, stored on the device and in the
+  backup, never in the repository.
+- **Later**: daily reminder notifications; animations (charts, home screen,
+  transitions) for a smooth, pleasant experience.
 - **The Google Sheet is the reference copy; the phone is the working copy.**
   Readings are created and edited only in the app, which pushes every change
   to the Sheet. Manual edits in the Sheet are not supported.
