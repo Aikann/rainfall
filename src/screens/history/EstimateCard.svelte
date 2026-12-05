@@ -19,9 +19,18 @@
     comparison?: string | null
     /** Why the estimate is missing (`unavailable`). */
     unavailable?: string
+    /** Shown when there is no figure (`totalMm` null). */
+    empty?: string
   }
 
-  let { status, totalMm = null, toDate = false, comparison = null, unavailable }: Props = $props()
+  let {
+    status,
+    totalMm = null,
+    toDate = false,
+    comparison = null,
+    unavailable,
+    empty = 'Pas d’estimation pour ce mois',
+  }: Props = $props()
 </script>
 
 {#snippet globe()}
@@ -61,10 +70,10 @@
         {#if status === 'loading'}
           <p class="quiet">Chargement…</p>
         {:else if totalMm === null}
-          <p class="quiet">Pas d’estimation pour ce mois</p>
+          <p class="quiet" data-testid="estimate-empty">{empty}</p>
         {:else}
           <p class="figure">
-            {formatAmount(totalMm)} mm{#if toDate}<span class="to-date"> à ce jour</span>{/if}
+            {formatAmount(totalMm)} mm{#if toDate}<span class="to-date">&nbsp;à ce jour</span>{/if}
           </p>
           {#if comparison}<p class="comparison">{comparison}</p>{/if}
         {/if}

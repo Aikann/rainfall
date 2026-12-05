@@ -125,7 +125,10 @@
   {/if}
 </section>
 
-{#if estimate}
+{#if home && !range && isCurrent}
+  <!-- 1 January: no finished day yet. -->
+  <p class="estimate" data-testid="year-estimate">{ESTIMATE_LABEL} : pas encore d’estimation</p>
+{:else if estimate}
   <p class="estimate" data-testid="year-estimate">
     {#if estimate === 'loading'}
       {ESTIMATE_LABEL} : chargement…

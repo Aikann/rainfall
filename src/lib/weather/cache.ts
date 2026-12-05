@@ -5,12 +5,18 @@
  * Past days, once fetched, do not change. The last few days and the forecast
  * are fetched again when older than an hour.
  */
-import { addDays, type DailyRain, type DayKey } from '../domain'
+import { addDays, daysBetween, type DailyRain, type DayKey } from '../domain'
 import { HISTORY_START } from './open-meteo'
 
 /** Days before today served by the forecast API together with the forecast. */
 export const RECENT_DAYS = 3
 export const RECENT_MAX_AGE_MS = 60 * 60_000
+/**
+ * The archive can lag a few days behind: a day of the last week it has no
+ * value for yet is fetched again later. An older missing day is final (the
+ * archive will not fill it), so it is not asked for again and again.
+ */
+export const ARCHIVE_LAG_DAYS = 7
 
 export type Span = { from: DayKey; to: DayKey }
 
@@ -76,16 +82,41 @@ export function mergeFetched(
   }
   if (fetched.history) {
     Object.assign(next.days, fetched.history.rain)
-    next.covered = union(next.covered ?? [], fetched.history)
+    next.covered = cover(next.covered, fetched.history, fetched.history.rain, today)
   }
   if (fetched.recent) {
     Object.assign(next.days, fetched.recent)
     next.recent = { at: now, today }
     // Recent past days are final once fetched: extend the coverage when it joins.
     const recentPast = { from: addDays(today, -RECENT_DAYS), to: addDays(today, -1) }
-    next.covered = union(next.covered ?? [], recentPast)
+    next.covered = cover(next.covered, recentPast, fetched.recent, today)
   }
   return next
+}
+
+/**
+ * Marks the days of `span` as known, except those without a value in the
+ * last `ARCHIVE_LAG_DAYS` days: they may still come.
+ */
+function cover(
+  spans: readonly Span[] | undefined,
+  span: Span,
+  rain: DailyRain,
+  today: DayKey,
+): Span[] {
+  const lagStart = addDays(today, -ARCHIVE_LAG_DAYS)
+  let result = [...(spans ?? [])]
+  let run: Span | undefined
+  for (const day of daysBetween(span.from, span.to)) {
+    if (day in rain || day < lagStart) {
+      if (run) run.to = day
+      else run = { from: day, to: day }
+    } else if (run) {
+      result = union(result, run)
+      run = undefined
+    }
+  }
+  return run ? union(result, run) : result
 }
 
 /** Adds a span to a sorted list, joining those that touch or overlap. */

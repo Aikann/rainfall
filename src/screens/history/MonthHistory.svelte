@@ -160,6 +160,9 @@
 
 {#if !home}
   <EstimateCard status="none" />
+{:else if !range && isCurrent}
+  <!-- The 1st of the month: no finished day yet. -->
+  <EstimateCard status="ready" empty="Pas encore d’estimation ce mois-ci" />
 {:else if estimate}
   <EstimateCard
     status={estimate}

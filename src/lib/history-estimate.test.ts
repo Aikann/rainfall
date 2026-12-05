@@ -50,6 +50,14 @@ describe('history estimate', () => {
 
     expect(estimateStatus({ status: 'loading' }, false)).toBe('loading')
     expect(estimateStatus({ status: 'ready' }, false)).toBe('ready')
+    // Partial days from an earlier visit are not a total while the rest comes.
+    expect(estimateStatus({ status: 'ready', fetching: true }, false)).toBe('loading')
+    expect(estimateStatus({ status: 'ready', fetching: true }, true)).toBe('ready')
+    expect(estimateStatus({ status: 'ready', fetching: false }, false)).toBe('ready')
+    // A retry after a failure keeps the quiet line rather than blinking.
+    expect(estimateStatus({ status: 'ready', error: 'server', fetching: true }, false)).toBe(
+      'unavailable',
+    )
     expect(estimateStatus({ status: 'ready', error: 'offline' }, true)).toBe('ready')
     expect(estimateStatus({ status: 'ready', error: 'offline' }, false)).toBe('unavailable')
     expect(estimateStatus({ status: 'error', error: 'server' }, false)).toBe('unavailable')
