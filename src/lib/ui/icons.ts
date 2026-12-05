@@ -26,6 +26,8 @@ export const icons = {
   chevronLeft: ['M15 18l-6-6 6-6'],
   chevronRight: ['M9 18l6-6-6-6'],
   minus: ['M5 12h14'],
+  cloud: ['M7 18a4 4 0 0 1-.6-8 6 6 0 0 1 11.5 1.5A3.5 3.5 0 0 1 17.5 18z'],
+  alert: ['M12 3l10 18H2z', 'M12 10v5', 'M12 18h.01'],
   plus: ['M12 5v14M5 12h14'],
 } as const satisfies Record<string, readonly string[]>
 

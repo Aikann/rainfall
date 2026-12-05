@@ -107,6 +107,40 @@ describe('demo database', () => {
   })
 })
 
+describe('restore from the backup', () => {
+  it('replaces everything at once and queues only what the backup lacks', async () => {
+    const repo = await openRepo()
+    await repo.saveReadings([reading('2026-03-01 08:00', '2026-03-02 08:00', 1)])
+    const fromBackup = reading('2026-04-01 08:00', '2026-04-02 08:00', 2)
+    const localOnly = reading('2026-04-02 08:00', '2026-04-03 08:00', 3)
+    await repo.restore({
+      readings: [fromBackup, localOnly],
+      settings: { ...DEFAULT_SETTINGS, firstName: 'Camille' },
+      toSend: [localOnly],
+    })
+    expect(await repo.listReadings()).toHaveLength(2)
+    expect((await repo.getSettings()).firstName).toBe('Camille')
+    expect((await repo.listOutbox()).map((e) => e.key)).toEqual([`reading:${localOnly.id}`])
+  })
+
+  it('refuses overlapping readings and keeps the current data', async () => {
+    const repo = await openRepo()
+    const kept = reading('2026-03-01 08:00', '2026-03-02 08:00', 1)
+    await repo.saveReadings([kept])
+    await expect(
+      repo.restore({
+        readings: [
+          reading('2026-04-01 08:00', '2026-04-02 08:00', 2),
+          reading('2026-04-01 20:00', '2026-04-02 20:00', 2),
+        ],
+        settings: DEFAULT_SETTINGS,
+        toSend: [],
+      }),
+    ).rejects.toThrow(OverlapError)
+    expect(await repo.listReadings()).toEqual([kept])
+  })
+})
+
 describe('restore', () => {
   it('replaces every reading and the settings, with nothing left to back up', async () => {
     const repo = await openRepo()

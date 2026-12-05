@@ -15,7 +15,28 @@ import {
   type Settings,
   toLocalIso,
 } from './domain'
+import {
+  BackupError,
+  createBackupClient,
+  flushOutbox,
+  mergeRestore,
+  parseBackupReading,
+  parseBackupSettings,
+  type BackupConfig,
+  type BackupErrorKind,
+} from './backup'
 import { DEFAULT_SETTINGS, DEMO_DB_NAME, Repository, requestPersistentStorage } from './storage'
+
+/** State of the online backup, for the status shown to the user. */
+export type BackupState = {
+  /** `off`: not configured, or demo mode. */
+  status: 'off' | 'idle' | 'syncing' | 'error'
+  error?: BackupErrorKind
+  /** Last time everything was sent (this session only). */
+  lastSyncAt?: Date
+  /** Readings in the backup that this phone does not have (loss detection). */
+  missingLocally: number
+}
 
 /** A confirmation, optionally with an "Annuler" action. */
 export type Notice = { text: string; undo?: () => Promise<void> }
@@ -28,6 +49,7 @@ type AppState = {
   settings: Settings
   /** Changes not yet backed up online. */
   pendingBackup: number
+  backup: BackupState
   /**
    * Demo mode (`?demo` in the address): fake readings in a separate local
    * database, never backed up. Lets the history be tried without real data.
@@ -44,6 +66,7 @@ export const app = $state<AppState>({
   readings: [],
   settings: { ...DEFAULT_SETTINGS },
   pendingBackup: 0,
+  backup: { status: 'off', missingLocally: 0 },
   demo: false,
 })
 
@@ -87,6 +110,7 @@ export async function initApp(): Promise<void> {
     if (app.demo) await seedDemo(repository)
     await refresh()
     void requestPersistentStorage()
+    startBackup()
   } catch (error) {
     app.storageError = error instanceof Error ? error.message : String(error)
   } finally {
@@ -98,6 +122,7 @@ export async function updateSettings(changes: Partial<Settings>): Promise<void> 
   app.settings = { ...app.settings, ...changes } // immediate feedback
   await repo().updateSettings(changes)
   await refresh()
+  void syncBackup()
 }
 
 /** A plan once applied: on success, `undo` puts every written reading back as it was. */
@@ -110,6 +135,7 @@ async function apply(plan: Plan): Promise<Applied> {
   const before = plan.writes.map((w) => app.readings.find((r) => r.id === w.id))
   await repo().saveReadings(plan.writes)
   await refresh()
+  void syncBackup()
   return { ...plan, undo: () => restore(plan.writes, before) }
 }
 
@@ -120,6 +146,7 @@ async function restore(writes: Reading[], before: (Reading | undefined)[]): Prom
     writes.map((w, i) => ({ ...(before[i] ?? { ...w, deleted: true }), updatedAt })),
   )
   await refresh()
+  void syncBackup()
 }
 
 /** Records a new reading (rules 1, 3 and 4); returns the errors if it is refused. */
@@ -151,4 +178,130 @@ export function notify(text: string, undo?: () => Promise<void>): void {
 export function dismissNotice(): void {
   clearTimeout(noticeTimer)
   app.notice = undefined
+}
+
+// ---------------------------------------------------------------- Backup
+
+const RETRY_MS = 5 * 60 * 1000
+
+function backupConfig(): BackupConfig | undefined {
+  return app.demo ? undefined : app.settings.backup
+}
+
+function errorKind(error: unknown): BackupErrorKind {
+  return error instanceof BackupError ? error.kind : 'server'
+}
+
+let syncing: Promise<void> | undefined
+let syncAgain = false
+
+/**
+ * Sends the outbox to the backup. Safe to call often: one run at a time, and
+ * a call during a run starts one more run after it.
+ */
+export async function syncBackup(): Promise<void> {
+  const config = backupConfig()
+  if (!config) {
+    app.backup = { status: 'off', missingLocally: 0 }
+    return
+  }
+  if (syncing) {
+    syncAgain = true
+    return syncing
+  }
+  syncing = (async () => {
+    do {
+      syncAgain = false
+      app.backup.status = 'syncing'
+      try {
+        await flushOutbox(repo(), createBackupClient(config))
+        app.backup = { ...app.backup, status: 'idle', error: undefined, lastSyncAt: new Date() }
+      } catch (error) {
+        app.backup = { ...app.backup, status: 'error', error: errorKind(error) }
+        syncAgain = false
+      }
+      await refresh()
+    } while (syncAgain)
+  })()
+  try {
+    await syncing
+  } finally {
+    syncing = undefined
+  }
+}
+
+/** Loss detection: does the backup hold readings this phone does not have? */
+export async function checkBackup(): Promise<void> {
+  const config = backupConfig()
+  if (!config) return
+  try {
+    const { count } = await createBackupClient(config).summary()
+    app.backup.missingLocally = Math.max(0, count - app.readings.length)
+  } catch (error) {
+    app.backup = { ...app.backup, status: 'error', error: errorKind(error) }
+  }
+}
+
+function startBackup(): void {
+  const run = () => void syncBackup().then(checkBackup)
+  run()
+  addEventListener('online', run)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') run()
+  })
+  setInterval(() => {
+    if (app.pendingBackup > 0) void syncBackup()
+  }, RETRY_MS)
+}
+
+export type BackupResult = { ok: true; restored: number } | { ok: false; error: BackupErrorKind }
+
+/**
+ * Brings the backup back onto this phone, merged with what is already here
+ * (most recent version of each reading wins; nothing local is lost).
+ */
+export async function restoreFromBackup(): Promise<BackupResult> {
+  const config = backupConfig()
+  if (!config) return { ok: false, error: 'not-set-up' }
+  try {
+    const exported = await createBackupClient(config).export()
+    const remote = exported.readings.flatMap((r) => parseBackupReading(r) ?? [])
+    const before = app.readings.length
+    const merged = mergeRestore(app.readings, remote, toLocalIso(new Date()))
+    const local = app.settings
+    const settings: Settings = {
+      ...local,
+      ...parseBackupSettings(exported.settings),
+      ...(local.firstName ? { firstName: local.firstName } : {}),
+      backup: config,
+    }
+    await repo().restore({ readings: merged.readings, settings, toSend: merged.toSend })
+    await refresh()
+    app.backup.missingLocally = 0
+    void syncBackup()
+    return { ok: true, restored: Math.max(0, app.readings.length - before) }
+  } catch (error) {
+    await refresh()
+    return { ok: false, error: errorKind(error) }
+  }
+}
+
+/**
+ * Checks a setup code's backup, then uses it. On a phone without readings,
+ * the backup's readings are brought back at once.
+ */
+export async function configureBackup(config: BackupConfig): Promise<BackupResult> {
+  if (app.demo) return { ok: false, error: 'not-set-up' }
+  let count: number
+  try {
+    count = (await createBackupClient(config).summary()).count
+  } catch (error) {
+    return { ok: false, error: errorKind(error) }
+  }
+  await repo().updateSettings({ backup: config })
+  await refresh()
+  if (count > 0 && app.readings.length === 0) return restoreFromBackup()
+  await syncBackup()
+  await checkBackup()
+  return { ok: true, restored: 0 }
 }

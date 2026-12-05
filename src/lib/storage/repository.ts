@@ -112,7 +112,33 @@ export class Repository {
     await tx.done
   }
 
-  /** Replaces all local data, e.g. with a restore from the backup. Nothing is queued. */
+  /**
+   * Replaces all local data with a restore from the backup, in one
+   * transaction: readings and settings, with only `toSend` (local versions
+   * the backup lacks) left queued. Refuses overlapping readings.
+   */
+  async restore(data: {
+    readings: readonly Reading[]
+    settings: Settings
+    toSend: readonly Reading[]
+  }): Promise<void> {
+    const pairs = findOverlappingPairs([...data.readings])
+    if (pairs.length > 0) throw new OverlapError(pairs)
+    const tx = this.db.transaction(['readings', 'settings', 'outbox'], 'readwrite')
+    await tx.objectStore('readings').clear()
+    await tx.objectStore('outbox').clear()
+    for (const r of data.readings) await tx.objectStore('readings').put(r)
+    await tx.objectStore('settings').put(data.settings, 'settings')
+    const queuedAt = toLocalIso(new Date())
+    for (const r of data.toSend) {
+      await tx
+        .objectStore('outbox')
+        .put({ key: `reading:${r.id}`, type: 'reading', readingId: r.id, queuedAt })
+    }
+    await tx.done
+  }
+
+  /** Replaces all local data (demo seeding). Nothing is queued. */
   async replaceAll(data: { readings: readonly Reading[]; settings: Settings }): Promise<void> {
     const tx = this.db.transaction(['readings', 'settings', 'outbox'], 'readwrite')
     await tx.objectStore('readings').clear()

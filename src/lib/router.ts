@@ -14,6 +14,10 @@ export type Route =
   | { name: 'readings' }
   | { name: 'edit'; id: string }
   | { name: 'settings' }
+  /** Online backup: status, setup code, restore. */
+  | { name: 'backup' }
+  /** Maintainer tool: builds a setup code from the script address and secret. Not linked. */
+  | { name: 'setup-code' }
 
 export type RouteName = Route['name']
 
@@ -43,6 +47,8 @@ export function parseRoute(hash: string): Route {
     case 'new':
     case 'readings':
     case 'settings':
+    case 'backup':
+    case 'setup-code':
       return { name: first }
     default:
       return HOME
@@ -72,6 +78,7 @@ export const hrefs = {
   historyYear: routeHref({ name: 'history', view: 'year' }),
   readings: routeHref({ name: 'readings' }),
   settings: routeHref({ name: 'settings' }),
+  backup: routeHref({ name: 'backup' }),
   edit: (id: string) => routeHref({ name: 'edit', id }),
 } as const
 

@@ -1,4 +1,5 @@
 /** French messages for errors shown to the user. */
+import type { BackupErrorKind } from './backup'
 import type { ValidationError } from './domain'
 
 export function describeValidationError(error: ValidationError): string {
@@ -17,4 +18,18 @@ export function describeValidationError(error: ValidationError): string {
 /** One message per distinct problem. */
 export function describeValidationErrors(errors: readonly ValidationError[]): string[] {
   return [...new Set(errors.map(describeValidationError))]
+}
+
+/** Why the online backup did not work, in words for the user. */
+export function describeBackupError(kind: BackupErrorKind): string {
+  switch (kind) {
+    case 'offline':
+      return 'Pas de connexion à Internet pour le moment. La sauvegarde se fera plus tard, automatiquement.'
+    case 'unauthorized':
+      return 'Le code de configuration n’est plus accepté par la sauvegarde. Demandez un nouveau code.'
+    case 'not-set-up':
+      return 'La sauvegarde en ligne ne répond pas correctement. Vérifiez sa mise en place.'
+    case 'server':
+      return 'La sauvegarde en ligne a rencontré un problème. Nouvel essai plus tard.'
+  }
 }

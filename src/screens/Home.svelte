@@ -14,6 +14,7 @@
   import { formatAmount, formatDateTime, formatDayCount, formatLongDate } from '../lib/format'
   import { describeValidationErrors } from '../lib/messages'
   import { hrefs } from '../lib/router'
+  import BackupStatus from '../lib/backup/BackupStatus.svelte'
   import BigButton from '../lib/ui/BigButton.svelte'
   import Card from '../lib/ui/Card.svelte'
   import IconButton from '../lib/ui/IconButton.svelte'
@@ -69,8 +70,11 @@
 </script>
 
 <div class="top">
-  <!-- The backup status ("Sauvegardé en ligne") will sit here (step 6). -->
-  <span></span>
+  {#if app.settings.backup && !app.demo}
+    <a class="backup-link" href={hrefs.backup}><BackupStatus compact /></a>
+  {:else}
+    <span></span>
+  {/if}
   <IconButton label="Réglages" icon="gear" href={hrefs.settings} />
 </div>
 
@@ -94,6 +98,20 @@
     <p class="empty">Aucun relevé pour l’instant</p>
   {/if}
 </Card>
+
+{#if app.backup.missingLocally > 0}
+  <Card as="section" labelledby="restore-title">
+    <h2 id="restore-title" class="restore-title">Des relevés manquent sur ce téléphone</h2>
+    <p class="detail">
+      La sauvegarde en ligne en contient {app.backup.missingLocally === 1
+        ? '1'
+        : app.backup.missingLocally} de plus.
+    </p>
+    <div class="restore-action">
+      <BigButton variant="secondary" href={hrefs.backup}>Récupérer les relevés</BigButton>
+    </div>
+  </Card>
+{/if}
 
 {#if hasReadings}
   <Card as="section" labelledby="month-title">
@@ -127,6 +145,23 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+
+  .backup-link {
+    display: flex;
+    align-items: center;
+    min-height: var(--touch-min);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .restore-title {
+    margin: 0;
+    font-size: var(--text-lead);
+  }
+
+  .restore-action {
+    margin-top: 12px;
   }
 
   .greeting {

@@ -7,7 +7,8 @@
   import ListRow from '../lib/ui/ListRow.svelte'
   import PageHeader from '../lib/ui/PageHeader.svelte'
   import SegmentedControl from '../lib/ui/SegmentedControl.svelte'
-  import Tag from '../lib/ui/Tag.svelte'
+  import BackupStatus from '../lib/backup/BackupStatus.svelte'
+  import Icon from '../lib/ui/Icon.svelte'
 
   type Props = {
     displayMode: DisplayMode
@@ -41,9 +42,11 @@
 
 <section aria-labelledby="backup-title">
   <h2 id="backup-title">Sauvegarde en ligne</h2>
-  <Card padding="compact">
-    <p class="strong">Pas encore configurée</p>
-    <p class="muted">La sauvegarde en ligne arrivera dans une prochaine version.</p>
+  <Card padding="none">
+    <a class="backup-row" href={hrefs.backup}>
+      <BackupStatus />
+      <Icon name="chevronRight" size={1.2} strokeWidth={2} />
+    </a>
   </Card>
 </section>
 
@@ -58,15 +61,6 @@
       onchange={(mm) => updateSettings({ rainyDayThresholdMm: Number(mm) })}
     />
     <p class="muted threshold-note">1 mm est la convention de Météo-France.</p>
-  </Card>
-  <Card padding="none">
-    <!-- Placeholders: these rows become available with the online backup (step 6). -->
-    <ListRow label="Code de configuration">
-      <Tag tone="neutral">Bientôt</Tag>
-    </ListRow>
-    <ListRow label="Restaurer depuis la sauvegarde">
-      <Tag tone="neutral">Bientôt</Tag>
-    </ListRow>
   </Card>
 </section>
 
@@ -103,8 +97,15 @@
     margin: 0;
   }
 
-  .strong {
-    font-weight: 700;
+  .backup-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: var(--touch-min);
+    padding: 16px 18px;
+    color: inherit;
+    text-decoration: none;
   }
 
   .muted {
