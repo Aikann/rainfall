@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { app, updateSettings } from '../lib/app-store.svelte'
+  import { app, notify, updateSettings } from '../lib/app-store.svelte'
   import type { DisplayMode } from '../lib/display-mode'
   import { hrefs } from '../lib/router'
   import { TEXT_SIZE_OPTIONS } from '../lib/text-size'
+  import BigButton from '../lib/ui/BigButton.svelte'
   import Card from '../lib/ui/Card.svelte'
   import ListRow from '../lib/ui/ListRow.svelte'
   import PageHeader from '../lib/ui/PageHeader.svelte'
@@ -18,6 +19,22 @@
 
   let { displayMode, online }: Props = $props()
 
+  // The first name of « Bonjour … », editable here as on the welcome screen.
+  let firstName = $state(app.settings.firstName)
+  let missingName = $state(false)
+  let nameChanged = $derived(firstName.trim() !== app.settings.firstName)
+
+  async function saveName(event: SubmitEvent) {
+    event.preventDefault()
+    const name = firstName.trim()
+    missingName = name === ''
+    if (missingName || !nameChanged) return
+    await updateSettings({ firstName: name })
+    firstName = name
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    notify('Prénom enregistré', undefined, true)
+  }
+
   const THRESHOLD_OPTIONS = [
     { value: '0.2', label: '0,2 mm' },
     { value: '0.5', label: '0,5 mm' },
@@ -27,6 +44,36 @@
 </script>
 
 <PageHeader title="Réglages" backHref={hrefs.home} />
+
+<section aria-labelledby="name-title">
+  <h2 id="name-title">Vous</h2>
+  <Card padding="compact">
+    <form class="name-form" onsubmit={saveName}>
+      <label for="settings-first-name">Prénom</label>
+      <input
+        id="settings-first-name"
+        type="text"
+        autocomplete="given-name"
+        autocapitalize="words"
+        enterkeyhint="done"
+        aria-invalid={missingName}
+        aria-describedby={missingName ? 'settings-name-error' : 'settings-name-hint'}
+        bind:value={firstName}
+        oninput={() => (missingName = false)}
+      />
+      {#if missingName}
+        <p id="settings-name-error" class="error" role="alert">Indiquez un prénom.</p>
+      {:else}
+        <p id="settings-name-hint" class="muted">
+          Affiché sur l’accueil : « Bonjour {firstName.trim() || '…'} ».
+        </p>
+      {/if}
+      {#if nameChanged}
+        <BigButton type="submit" variant="secondary">Enregistrer le prénom</BigButton>
+      {/if}
+    </form>
+  </Card>
+</section>
 
 <section aria-labelledby="display-title">
   <h2 id="display-title">Affichage</h2>
@@ -95,6 +142,36 @@
 <p class="footer">Pluviomètre · version {__APP_VERSION__}</p>
 
 <style>
+  .name-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .name-form label {
+    font-weight: 700;
+  }
+
+  .name-form input {
+    min-height: 3.2rem;
+    border: 2px solid var(--color-border-strong);
+    border-radius: 16px;
+    background: var(--color-surface);
+    padding: 0 18px;
+    font-size: var(--text-button);
+    color: var(--color-text);
+  }
+
+  .name-form input[aria-invalid='true'] {
+    border-color: var(--color-error-text);
+  }
+
+  .error {
+    margin: 0;
+    color: var(--color-error-text);
+    font-weight: 700;
+  }
+
   section {
     display: flex;
     flex-direction: column;

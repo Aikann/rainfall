@@ -55,6 +55,8 @@ export type Settings = {
   location?: Place
   /** Towns kept in « Ailleurs », in the order they were added. */
   favoritePlaces?: Place[]
+  /** Open-Meteo estimates on the history charts; absent = shown. */
+  showEstimates?: boolean
 }
 
 /** A town found with the Open-Meteo geocoding search. */

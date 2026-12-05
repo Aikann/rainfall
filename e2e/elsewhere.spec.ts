@@ -260,4 +260,13 @@ test.describe('with demo data', () => {
     await expect(heading(page, 'Ailleurs')).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'Brest' })).toHaveCount(1)
   })
+
+  test('the home town can leave the favourites too', async ({ page }) => {
+    await openDemo(page, { location: brest, favoritePlaces: [brest] })
+    await page.goto(brestPage)
+    await expect(heading(page, 'Brest')).toBeVisible()
+    await page.getByRole('button', { name: 'Retirer des favoris' }).click()
+    // Not a favourite any more: the home town's page has no star.
+    await expect(page.getByRole('button', { name: /favoris/ })).toHaveCount(0)
+  })
 })

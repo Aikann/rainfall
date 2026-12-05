@@ -32,6 +32,7 @@
   import { placeRain } from '../../lib/weather/rain.svelte'
   import ComparisonChip from './ComparisonChip.svelte'
   import EstimateCard from './EstimateCard.svelte'
+  import EstimateToggle from './EstimateToggle.svelte'
   import CountUp from '../../lib/ui/CountUp.svelte'
   import Card from '../../lib/ui/Card.svelte'
   import StatTile from './StatTile.svelte'
@@ -89,7 +90,9 @@
       ? estimateStatus(request, isComplete(estimateTotal, range))
       : null,
   )
-  let showEstimate = $derived(estimate === 'loading' || estimate === 'ready')
+  let hasEstimate = $derived(estimate === 'loading' || estimate === 'ready')
+  // The user can hide the grey bars; the card below the total stays.
+  let showEstimate = $derived(hasEstimate && app.settings.showEstimates !== false)
   let estimates = $derived(
     request && range && estimate === 'ready'
       ? dailyEstimates(
@@ -182,11 +185,13 @@
   <ChartLegend items={legend} />
   {#if missingDays > 0}
     <p class="note">
-      {missingDays === 1 ? '1 jour sans relevé' : `${missingDays} jours sans relevé`}{estimates
+      {missingDays === 1 ? '1 jour sans relevé' : `${missingDays} jours sans relevé`}{estimates &&
+      showEstimate
         ? ' : la barre grise montre l’estimation Open-Meteo.'
         : ''}
     </p>
   {/if}
+  {#if hasEstimate}<EstimateToggle />{/if}
 </Card>
 
 {#if summary.multiDayReadings.length > 0}

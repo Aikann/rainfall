@@ -23,6 +23,7 @@
     unavailableText,
     yearEstimateText,
   } from '../../lib/history-estimate'
+  import EstimateToggle from './EstimateToggle.svelte'
   import { comparisonText } from '../../lib/history-text'
   import type { ChartSeries } from '../../lib/charts/BarChart.svelte'
   import type { LegendItem } from '../../lib/charts/ChartLegend.svelte'
@@ -74,8 +75,12 @@
       ? estimateStatus(request, isComplete(estimateTotal, range))
       : null,
   )
+  let hasEstimate = $derived(estimate === 'loading' || estimate === 'ready')
+  // The user can hide the grey marks; the yearly line stays.
   let marks = $derived(
-    request && range && estimate === 'ready' ? monthlyTotals(request.rain, year, range.to) : null,
+    request && range && estimate === 'ready' && app.settings.showEstimates !== false
+      ? monthlyTotals(request.rain, year, range.to)
+      : null,
   )
 
   let groups = $derived(
@@ -145,6 +150,7 @@
 <Card padding="compact">
   <BarChart title={`Pluie par mois, ${year} comparé à ${year - 1}`} {series} {groups} />
   <ChartLegend items={legend} />
+  {#if hasEstimate}<EstimateToggle />{/if}
 </Card>
 
 <div class="tiles">

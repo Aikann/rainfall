@@ -198,6 +198,18 @@ test.describe('compared with Open-Meteo', () => {
 
     // A grey bar beside each day so far, read or not.
     await expect(page.locator('[data-series="estimate"]')).toHaveCount(19)
+
+    // The grey bars can be hidden; the card stays, and the choice is kept.
+    const toggle = page.getByRole('switch', { name: 'Open-Meteo sur le graphique' })
+    await expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await expect(page.locator('[data-series="estimate"]')).toHaveCount(0)
+    await expect(card).toBeVisible()
+    await page.locator('label', { hasText: 'Année' }).click()
+    await expect(page.locator('.mark[data-series="estimate"]')).toHaveCount(0)
+    await toggle.click()
+    await expect(page.locator('.mark[data-series="estimate"]')).toHaveCount(11)
     await expect(
       page.locator('th[scope="col"]', { hasText: 'Open-Meteo (estimation)' }),
     ).toBeAttached()
