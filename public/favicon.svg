@@ -1,5 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0B4FA8"/>
-  <path d="M256 92s124 142 124 222a124 124 0 0 1-248 0c0-80 124-222 124-222z" fill="#FFFFFF"/>
-  <path d="M196 318a62 62 0 0 0 52 58" fill="none" stroke="#0B4FA8" stroke-width="22" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150">
+  <!-- The home screen mascot in white on the app's blue gradient. Full bleed:
+       iOS and Android round the corners themselves. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2D72D2"/>
+      <stop offset="1" stop-color="#0B4FA8"/>
+    </linearGradient>
+  </defs>
+  <rect width="150" height="150" fill="url(#bg)"/>
+  <!-- Kept inside the central 80 % circle so maskable crops never cut it. -->
+  <g transform="translate(21 20) scale(0.72)">
+    <path d="M75 8 C75 8 119 62 119 98 A44 44 0 0 1 31 98 C31 62 75 8 75 8 Z" fill="#FFFFFF"/>
+    <path d="M56 56 Q48 70 47 84" fill="none" stroke="#9CC0EE" stroke-width="6" stroke-linecap="round"/>
+    <path d="M54 98 Q60 91 66 98 M84 98 Q90 91 96 98" fill="none" stroke="#0B4FA8" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M66 112 Q75 121 84 112" fill="none" stroke="#0B4FA8" stroke-width="5.5" stroke-linecap="round"/>
+  </g>
 </svg>
