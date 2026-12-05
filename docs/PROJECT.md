@@ -1,6 +1,8 @@
 # Rainfall — project brief
 
-> Living document. Status: **scoping phase** (no implementation yet).
+> Living document. Status: **scoping done**; implementation follows
+> [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), which also holds the
+> technical choices, data model and backup protocol.
 
 ## Goal
 
@@ -32,7 +34,7 @@ charts.
   maintainer test the app easily and regularly: in a desktop browser on
   Windows, and on a real iPhone (PWA install requires HTTPS).
 - Automated tests are expected (the reading/interval logic above all).
-- Details are decided in the technical-choices step.
+- Tooling: see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Data
 
