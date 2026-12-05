@@ -36,6 +36,20 @@ test.describe('with demo data', () => {
     await expect(page.getByText('Plus forte journée')).toBeVisible()
   })
 
+  test('the page ends right after its content (no empty scroll)', async ({ page }) => {
+    for (const path of ['/?demo#/history/month', '/?demo#/history/year']) {
+      await page.goto(path)
+      await expect(page.getByText('Jours de pluie')).toBeVisible()
+      const gap = await page.evaluate(() => {
+        const tiles = [...document.querySelectorAll('main .tiles')].at(-1)!
+        const bottom = tiles.getBoundingClientRect().bottom + window.scrollY
+        return document.documentElement.scrollHeight - bottom
+      })
+      // Below the last tiles: the page padding and the tab bar, nothing more.
+      expect(gap).toBeLessThan(250)
+    }
+  })
+
   test('a past month is compared as a whole; a holiday shows as one reading', async ({ page }) => {
     await page.goto('/?demo#/history/month/2026-08')
     await expect(page.getByRole('heading', { level: 1, name: 'Août 2026' })).toBeVisible()
