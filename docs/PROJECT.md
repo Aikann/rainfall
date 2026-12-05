@@ -85,6 +85,16 @@ Tracked in the scoping discussion; decisions are recorded below as they are made
   settings screen.
 - **Precision**: amounts entered with one decimal (gauge graduation unknown).
 - **Later**: daily reminder notifications.
+- **Online backup = write-only Google Sheet.** The device is the single source
+  of truth; the app writes to the Sheet and only reads it to restore a new
+  device. Manual edits in the Sheet are not supported.
+  - Transport: a Google Apps Script web app bound to the Sheet, called with a
+    shared secret. Its URL and secret are entered on the device, never committed.
+  - One row per reading, upserted by reading id; deletions are soft (a
+    `deleted` flag), so nothing is ever erased.
+  - Offline-first: every change is saved locally at once and queued; the queue
+    is flushed whenever the app is open and online (iOS has no background
+    sync). A discreet indicator shows "saved online" or "pending".
 - **Extra data per reading**: snow (flag/amount, details TBD) and a free-text
   comment. Comments are stored even if the app does not exploit them yet.
 - **Statistics**: cumulative totals, comparisons between periods/years and
