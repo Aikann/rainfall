@@ -39,6 +39,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     permissions:
+      actions: read # deploy-pages looks up the uploaded artifact
       pages: write
       id-token: write
     environment:
