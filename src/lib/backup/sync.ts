@@ -2,7 +2,14 @@
  * Backup synchronization, independent of Svelte: sends the outbox, merges a
  * restore. The device is the working copy, the sheet the reference copy.
  */
-import { findOverlappingPairs, toMs, type Place, type Reading, type Settings } from '../domain'
+import {
+  findOverlappingPairs,
+  toMs,
+  uniquePlaces,
+  type Place,
+  type Reading,
+  type Settings,
+} from '../domain'
 import type { Repository } from '../storage'
 import type { BackupClient, BackupExport } from './client'
 
@@ -52,10 +59,13 @@ export function parseBackupSettings(value: Record<string, unknown>): Partial<Set
   const location = parsePlace(value.location)
   if (location) settings.location = location
   if (Array.isArray(value.favoritePlaces)) {
-    settings.favoritePlaces = value.favoritePlaces.flatMap((p) => {
-      const place = parsePlace(p)
-      return place ? [place] : []
-    })
+    // The same town twice (edited by hand, an older version) is kept once.
+    settings.favoritePlaces = uniquePlaces(
+      value.favoritePlaces.flatMap((p) => {
+        const place = parsePlace(p)
+        return place ? [place] : []
+      }),
+    )
   }
   return settings
 }

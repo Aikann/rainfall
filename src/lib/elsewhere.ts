@@ -4,13 +4,18 @@
  */
 import {
   addDays,
+  compareWithEstimate,
   daysBetween,
+  monthKey,
   parseDayKey,
   rainRatio,
+  summarizeMonth,
   totalBetween,
   type DailyRain,
+  type DayEntry,
   type DayKey,
   type Place,
+  type Reading,
 } from './domain'
 import { formatAmount } from './format'
 import { FORECAST_DAYS } from './weather/open-meteo'
@@ -110,20 +115,66 @@ export function atPlace(place: Place): string {
   return `à ${name}`
 }
 
-/**
- * Span of the comparison with home: 1 January → `until`, or from the first
- * reading's day when readings started later this year (rain before the
- * first reading was never measured). `null` when there is nothing to compare.
- */
-export function comparisonSpan(
-  firstReadingDay: DayKey | undefined,
+/** Below this many days known on both sides, the comparison with home is left out. */
+export const MIN_COMPARED_DAYS = 7
+
+/** The gauge's days from 1 January of `until`'s year to `until`. */
+export function gaugeDaysOfYear(
+  readings: readonly Reading[],
   until: DayKey,
-): { from: DayKey; since?: DayKey } | null {
-  if (!firstReadingDay || firstReadingDay > until) return null
-  const january = `${until.slice(0, 4)}-01-01`
-  return firstReadingDay > january
-    ? { from: firstReadingDay, since: firstReadingDay }
-    : { from: january }
+  thresholdMm: number,
+): DayEntry[] {
+  const { year, month } = parseDayKey(until)
+  return Array.from(
+    { length: month },
+    (_, i) => summarizeMonth(readings, monthKey(year, i + 1), thresholdMm).days,
+  )
+    .flat()
+    .filter((d) => d.day <= until)
+}
+
+/**
+ * The user's gauge against a town's estimate, from 1 January to `until`,
+ * day by day on the days known on both sides (days without reading or
+ * inside a multi-day reading are left out, so the comparison stays fair).
+ */
+export type HomeComparison = {
+  year: number
+  /** `false` early in January, when the period is still last year. */
+  thisYear: boolean
+  /** Days compared (known on both sides). */
+  days: number
+  /** Days from 1 January to `until`. */
+  periodDays: number
+  gaugeMm: number
+  estimateMm: number
+}
+
+/**
+ * `null` with fewer than `MIN_COMPARED_DAYS` days known on both sides.
+ * `gaugeDays` are the gauge's days of the year (see `gaugeDaysOfYear`).
+ */
+export function compareHome(
+  gaugeDays: readonly DayEntry[],
+  rain: DailyRain,
+  until: DayKey,
+  today: DayKey,
+): HomeComparison | null {
+  const { year } = parseDayKey(until)
+  const january = `${year}-01-01`
+  const compared = compareWithEstimate(
+    gaugeDays.filter((d) => d.day >= january && d.day <= until),
+    rain,
+  )
+  if (!compared || compared.days < MIN_COMPARED_DAYS) return null
+  return {
+    year,
+    thisYear: year === parseDayKey(today).year,
+    days: compared.days,
+    periodDays: daysBetween(january, until).length,
+    gaugeMm: compared.gaugeMm,
+    estimateMm: compared.estimateMm,
+  }
 }
 
 /** A sentence with its key words apart, to show them in bold. */
@@ -132,23 +183,21 @@ export type Sentence = { before: string; strong: string; after: string }
 export const sentenceText = (s: Sentence) => s.before + s.strong + s.after
 
 /**
- * The town's estimate against the user's gauge, both from 1 January to the
- * same day: « Cette année, il est tombé 1,6 fois plus d’eau à Brest que chez
- * vous (712 mm relevés). »
+ * The comparison with home in a sentence: « Cette année, il est tombé 1,6
+ * fois plus d’eau à Brest que chez vous (712 mm relevés). », or « Sur vos
+ * 212 jours relevés cette année, … » when not every day was read.
  */
-export function homeComparison(
-  place: Place,
-  estimateMm: number,
-  gaugeMm: number,
-  /** First day compared when it is not 1 January (readings started later). */
-  since?: DayKey,
-): Sentence {
+export function homeComparison(place: Place, c: HomeComparison): Sentence {
   const where = atPlace(place)
-  const period = since ? `Depuis le ${dayAndMonth(since)}` : 'Cette année'
-  const after = ` d’eau ${where} que chez vous (${formatAmount(gaugeMm)} mm relevés).`
+  const year = c.thisYear ? 'cette année' : `en ${c.year}`
+  const period =
+    c.days === c.periodDays
+      ? year.charAt(0).toLocaleUpperCase('fr-FR') + year.slice(1)
+      : `Sur vos ${c.days} jours relevés ${year}`
+  const after = ` d’eau ${where} que chez vous (${formatAmount(c.gaugeMm)} mm relevés).`
   const before = `${period}, il est tombé `
-  const ratio = rainRatio(estimateMm, gaugeMm)
-  const inverse = rainRatio(gaugeMm, estimateMm)
+  const ratio = rainRatio(c.estimateMm, c.gaugeMm)
+  const inverse = rainRatio(c.gaugeMm, c.estimateMm)
   if (ratio !== null && ratio >= 0.9 && ratio <= 1.1) {
     return { before, strong: 'à peu près autant', after }
   }
@@ -161,8 +210,8 @@ export function homeComparison(
   // Too little rain on one side for a meaningful ratio: just the figures.
   return {
     before: `${period} : `,
-    strong: `${formatAmount(estimateMm)} mm`,
-    after: ` estimés ${where}, ${formatAmount(gaugeMm)} mm relevés chez vous.`,
+    strong: `${formatAmount(c.estimateMm)} mm`,
+    after: ` estimés ${where}, ${formatAmount(c.gaugeMm)} mm relevés chez vous.`,
   }
 }
 
@@ -175,11 +224,6 @@ function dateOf(day: DayKey): Date {
 export function shortWeekday(day: DayKey): string {
   const text = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' }).format(dateOf(day))
   return text.charAt(0).toLocaleUpperCase('fr-FR') + text.slice(1)
-}
-
-/** `6 décembre`. */
-export function dayAndMonth(day: DayKey): string {
-  return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' }).format(dateOf(day))
 }
 
 /** `dimanche 6 décembre` (for screen readers). */

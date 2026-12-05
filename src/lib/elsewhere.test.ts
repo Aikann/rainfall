@@ -3,17 +3,22 @@ import {
   atPlace,
   cardFigures,
   cardRange,
-  comparisonSpan,
+  compareHome,
   detailRange,
   forecastDays,
   formatEstimate,
+  gaugeDaysOfYear,
   homeComparison,
+  MIN_COMPARED_DAYS,
   lastWeek,
   monthToDate,
   sentenceText,
   shortWeekday,
   yearToDate,
+  type HomeComparison,
 } from './elsewhere'
+import { daysBetween } from './domain'
+import { dailyReadings, reading } from './domain/test-fixtures'
 
 const brest = { name: 'Brest', region: 'Finistère', latitude: 48.39, longitude: -4.49 }
 const today = '2026-12-05'
@@ -98,14 +103,23 @@ describe('« Ailleurs » figures', () => {
 })
 
 describe('comparison with home', () => {
-  const text = (estimate: number, gauge: number, place = brest) =>
-    sentenceText(homeComparison(place, estimate, gauge))
+  const figures = (estimateMm: number, gaugeMm: number, extra: Partial<HomeComparison> = {}) => ({
+    year: 2026,
+    thisYear: true,
+    days: 338,
+    periodDays: 338,
+    gaugeMm,
+    estimateMm,
+    ...extra,
+  })
+  const text = (estimate: number, gauge: number, extra: Partial<HomeComparison> = {}) =>
+    sentenceText(homeComparison(brest, figures(estimate, gauge, extra)))
 
   it('says how many times more or less it rained there', () => {
     expect(text(1139, 712)).toBe(
       'Cette année, il est tombé 1,6 fois plus d’eau à Brest que chez vous (712 mm relevés).',
     )
-    expect(homeComparison(brest, 1139, 712).strong).toBe('1,6 fois plus')
+    expect(homeComparison(brest, figures(1139, 712)).strong).toBe('1,6 fois plus')
     expect(text(356, 712)).toBe(
       'Cette année, il est tombé 2 fois moins d’eau à Brest que chez vous (712 mm relevés).',
     )
@@ -118,24 +132,78 @@ describe('comparison with home', () => {
     expect(text(645, 712)).toContain('à peu près autant')
   })
 
-  it('compares from 1 January, or from the first reading of the year', () => {
-    expect(comparisonSpan('2024-05-01', '2026-12-04')).toEqual({ from: '2026-01-01' })
-    expect(comparisonSpan('2026-11-03', '2026-12-04')).toEqual({
-      from: '2026-11-03',
-      since: '2026-11-03',
-    })
-    expect(comparisonSpan('2026-12-05', '2026-12-04')).toBeNull()
-    expect(comparisonSpan(undefined, '2026-12-04')).toBeNull()
+  it('says on how many days when not every day was read', () => {
+    expect(text(240, 120, { days: 212 })).toBe(
+      'Sur vos 212 jours relevés cette année, il est tombé 2 fois plus d’eau à Brest que chez vous (120 mm relevés).',
+    )
   })
 
-  it('starts with the first reading when readings began this year', () => {
-    expect(sentenceText(homeComparison(brest, 240, 120, '2026-11-03'))).toBe(
-      'Depuis le 3 novembre, il est tombé 2 fois plus d’eau à Brest que chez vous (120 mm relevés).',
+  it('names the year when it is last year (1 January)', () => {
+    expect(text(240, 120, { year: 2025, thisYear: false, periodDays: 365, days: 365 })).toMatch(
+      /^En 2025, il est tombé 2 fois plus/,
+    )
+    expect(text(240, 120, { year: 2025, thisYear: false, days: 200 })).toMatch(
+      /^Sur vos 200 jours relevés en 2025, /,
     )
   })
 
   it('gives the figures when a ratio would mean nothing', () => {
     expect(text(120, 0.5)).toBe('Cette année : 120 mm estimés à Brest, 0,5 mm relevés chez vous.')
+  })
+
+  it('compares only the days read, against the town on those same days', () => {
+    // 1 to 10 December read (1 mm a day); nothing read before.
+    const readings = dailyReadings('2026-12-01', Array<number>(10).fill(1))
+    const days = gaugeDaysOfYear(readings, '2026-12-10', 1)
+    expect(days[0].day).toBe('2026-01-01')
+    expect(days.at(-1)?.day).toBe('2026-12-10')
+    // The town has 5 mm every day of the year: only the 10 days read count.
+    const rain = Object.fromEntries(daysBetween('2026-01-01', '2026-12-10').map((d) => [d, 5]))
+    expect(compareHome(days, rain, '2026-12-10', '2026-12-11')).toEqual({
+      year: 2026,
+      thisYear: true,
+      days: 10,
+      periodDays: 344,
+      gaugeMm: 10,
+      estimateMm: 50,
+    })
+  })
+
+  it('leaves days inside a multi-day reading out', () => {
+    const readings = [
+      ...dailyReadings('2026-01-01', Array<number>(8).fill(2)),
+      reading('2026-01-09 08:00', '2026-01-12 08:00', 9),
+    ]
+    const days = gaugeDaysOfYear(readings, '2026-01-11', 1)
+    const rain = Object.fromEntries(daysBetween('2026-01-01', '2026-01-11').map((d) => [d, 1]))
+    expect(compareHome(days, rain, '2026-01-11', '2026-01-12')).toMatchObject({
+      days: 8,
+      periodDays: 11,
+      gaugeMm: 16,
+      estimateMm: 8,
+    })
+  })
+
+  it('stops at `until` and compares last year on 1 January', () => {
+    const readings = dailyReadings('2026-12-20', Array<number>(13).fill(1))
+    const days = gaugeDaysOfYear(readings, '2026-12-31', 1)
+    const rain = Object.fromEntries(daysBetween('2026-12-01', '2027-01-01').map((d) => [d, 2]))
+    expect(compareHome(days, rain, '2026-12-31', '2027-01-01')).toMatchObject({
+      year: 2026,
+      thisYear: false,
+      days: 12,
+      gaugeMm: 12,
+      estimateMm: 24,
+    })
+  })
+
+  it('needs a week of days known on both sides', () => {
+    const readings = dailyReadings('2026-12-01', Array<number>(10).fill(1))
+    const days = gaugeDaysOfYear(readings, '2026-12-10', 1)
+    const rain = Object.fromEntries(daysBetween('2026-12-04', '2026-12-10').map((d) => [d, 5]))
+    expect(compareHome(days, rain, '2026-12-10', '2026-12-11')?.days).toBe(MIN_COMPARED_DAYS)
+    expect(compareHome(days, rain, '2026-12-09', '2026-12-10')).toBeNull()
+    expect(compareHome([], rain, '2026-12-10', '2026-12-11')).toBeNull()
   })
 
   it('uses French contractions with the town name', () => {
