@@ -14,6 +14,7 @@
     { id: 'home', label: 'Accueil', href: hrefs.home, icon: 'home' },
     { id: 'history', label: 'Historique', href: hrefs.historyMonth, icon: 'chart' },
     { id: 'readings', label: 'Relevés', href: hrefs.readings, icon: 'list' },
+    { id: 'elsewhere', label: 'Ailleurs', href: hrefs.elsewhere, icon: 'globe' },
   ]
 </script>
 
@@ -28,7 +29,7 @@
           aria-current={tab.id === active ? 'page' : undefined}
         >
           <span class="pill"><Icon name={tab.icon} size={1.4} /></span>
-          <span>{tab.label}</span>
+          <span class="label">{tab.label}</span>
         </a>
       </li>
     {/each}
@@ -69,20 +70,31 @@
     justify-content: center;
     gap: 2px;
     min-height: 3.2rem;
-    padding: 4px 2px;
+    padding: 4px 1px;
     border-radius: 12px;
-    font-size: var(--text-small);
+    /*
+     * Four tabs share the width: at the largest text size on a narrow phone
+     * the labels shrink a little (« Historique » must fit a quarter of 320px).
+     */
+    font-size: min(var(--text-small), 4.3vw);
     line-height: 1.15;
     color: var(--color-text-muted);
     text-decoration: none;
     touch-action: manipulation;
   }
 
+  .label {
+    max-width: 100%;
+    text-align: center;
+    /* Last resort on very narrow screens: wrap rather than overflow. */
+    overflow-wrap: anywhere;
+  }
+
   .pill {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 3.2rem;
+    width: min(3.2rem, 100%);
     height: 1.7rem;
     border-radius: 999px;
     transition: background-color var(--duration-enter) var(--ease-out);

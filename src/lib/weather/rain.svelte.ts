@@ -16,9 +16,14 @@ const STORAGE_PREFIX = 'rainfall-weather:'
 
 export class PlaceRain {
   /** `loading` only while nothing is known yet; cached days show at once. */
-  status = $state<'loading' | 'ready' | 'error'>('loading')
+  status: 'loading' | 'ready' | 'error'
   error = $state<WeatherErrorKind>()
-  rain = $state<DailyRain>({})
+  rain: DailyRain
+
+  constructor(cached?: DailyRain) {
+    this.status = $state(cached ? 'ready' : 'loading')
+    this.rain = $state(cached ?? {})
+  }
 }
 
 let client: WeatherClient = createWeatherClient()
@@ -28,6 +33,12 @@ const requests = new Map<string, PlaceRain>()
 /** One fetch at a time per place, so two screens never fetch the same days. */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity
 const queues = new Map<string, Promise<unknown>>()
+
+/** Bumped when the network comes back: screens ask again for what failed. */
+const network = $state({ generation: 0 })
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => network.generation++)
+}
 
 /** Tests swap the network for a fake. */
 export function setWeatherClient(next: WeatherClient): void {
@@ -40,10 +51,10 @@ export function placeRain(place: Place, from: DayKey, to: DayKey): PlaceRain {
   // A one-off reading of the date, not a reactive one.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   const today = dayKeyOf(new Date())
-  const id = `${placeKey(place)}|${from}|${to}|${today}`
+  const id = `${placeKey(place)}|${from}|${to}|${today}|${network.generation}`
   let request = requests.get(id)
   if (!request) {
-    request = new PlaceRain()
+    request = new PlaceRain(readCache(placeKey(place))?.days)
     requests.set(id, request)
     const target = request
     // Started after the current update: creating state in a $derived is

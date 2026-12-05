@@ -9,6 +9,7 @@
   import SegmentedControl from '../lib/ui/SegmentedControl.svelte'
   import BackupStatus from '../lib/backup/BackupStatus.svelte'
   import Icon from '../lib/ui/Icon.svelte'
+  import { placeName } from '../lib/elsewhere'
 
   type Props = {
     displayMode: DisplayMode
@@ -48,6 +49,22 @@
       <Icon name="chevronRight" size={1.2} strokeWidth={2} />
     </a>
   </Card>
+</section>
+
+<section aria-labelledby="weather-title">
+  <h2 id="weather-title">Météo</h2>
+  <Card padding="none">
+    <ListRow
+      label="Commune de la maison"
+      detail={app.settings.location
+        ? [placeName(app.settings.location), app.settings.location.region]
+            .filter(Boolean)
+            .join(', ')
+        : 'Pas encore choisie'}
+      href={hrefs.homePlace}
+    />
+  </Card>
+  <p class="muted">Elle sert à comparer vos relevés avec les estimations d’Open-Meteo.</p>
 </section>
 
 <section aria-labelledby="advanced-title">

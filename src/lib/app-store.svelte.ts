@@ -125,7 +125,8 @@ export async function initApp(): Promise<void> {
 
 export async function updateSettings(changes: Partial<Settings>): Promise<void> {
   app.settings = { ...app.settings, ...changes } // immediate feedback
-  await repo().updateSettings(changes)
+  // Plain objects: IndexedDB cannot store the proxies of reactive state (e.g. towns).
+  await repo().updateSettings($state.snapshot(changes) as Partial<Settings>)
   await refresh()
   void syncBackup()
 }
