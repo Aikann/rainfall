@@ -83,7 +83,7 @@
 
   .compact.ok {
     background: var(--color-success-tint);
-    color: var(--color-success);
+    color: #175a30;
   }
 
   .compact.ok .icon {

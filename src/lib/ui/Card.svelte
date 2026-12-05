@@ -16,7 +16,8 @@
 </script>
 
 {#if href}
-  <a class="card link pressable {padding}" {href} aria-labelledby={labelledby}>
+  <!-- Named by its whole content (figure and date), not just its heading. -->
+  <a class="card link pressable {padding}" {href}>
     {@render children()}
   </a>
 {:else}

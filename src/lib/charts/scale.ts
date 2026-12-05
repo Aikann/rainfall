@@ -14,7 +14,7 @@ const MAX_TICKS = 3
  * × 10ⁿ apart), the top one at or above `max` (and at least `minimum`).
  */
 export function niceScale(max: number, minimum = 5): Scale {
-  const target = Math.max(max, minimum)
+  const target = Number.isFinite(max) ? Math.max(max, minimum) : minimum
   let magnitude = 10 ** Math.floor(Math.log10(target / MAX_TICKS))
   for (;;) {
     for (const unit of [1, 2, 5]) {

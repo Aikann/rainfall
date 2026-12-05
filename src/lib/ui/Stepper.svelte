@@ -46,7 +46,11 @@
     let delay = 400
     const tick = () => {
       repeated = true
-      change(delta)
+      const next = stepAmount(value, delta, min, max)
+      // At 0 or the maximum the button is disabled and may never get its
+      // pointerup: stop here rather than keep fighting what is typed next.
+      if (next === value) return stopHold()
+      value = next
       delay = Math.max(60, delay * 0.8)
       holdTimer = setTimeout(tick, delay)
     }
@@ -58,9 +62,16 @@
     holdTimer = undefined
   }
 
-  function tap(delta: number) {
-    // The click that ends a hold must not add one more step.
-    if (repeated) {
+  /** A hold cut short (scrolling): no click follows, so forget it. */
+  function cancelHold() {
+    stopHold()
+    repeated = false
+  }
+
+  function tap(event: MouseEvent, delta: number) {
+    // The click that ends a hold must not add one more step. Keyboard and
+    // VoiceOver clicks (detail 0) always count.
+    if (repeated && event.detail !== 0) {
       repeated = false
       return
     }
@@ -70,6 +81,7 @@
   $effect(() => stopHold)
 
   function onfocus(event: FocusEvent) {
+    stopHold()
     draft = formatAmount(value)
     editing = true
     const input = event.currentTarget as HTMLInputElement
@@ -100,11 +112,11 @@
       class="pressable round minus"
       aria-label="Moins {stepLabel} {unit}"
       disabled={value <= min}
-      onclick={() => tap(-step)}
+      onclick={(event) => tap(event, -step)}
       onpointerdown={() => startHold(-step)}
       onpointerup={stopHold}
       onpointerleave={stopHold}
-      onpointercancel={stopHold}
+      onpointercancel={cancelHold}
       oncontextmenu={(event) => event.preventDefault()}
     >
       <Icon name="minus" size={1.6} strokeWidth={3} />
@@ -132,11 +144,11 @@
       class="pressable round plus"
       aria-label="Plus {stepLabel} {unit}"
       disabled={value >= max}
-      onclick={() => tap(step)}
+      onclick={(event) => tap(event, step)}
       onpointerdown={() => startHold(step)}
       onpointerup={stopHold}
       onpointerleave={stopHold}
-      onpointercancel={stopHold}
+      onpointercancel={cancelHold}
       oncontextmenu={(event) => event.preventDefault()}
     >
       <Icon name="plus" size={1.6} strokeWidth={3} />

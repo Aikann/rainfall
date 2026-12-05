@@ -10,6 +10,8 @@ describe('chart scale', () => {
     expect(niceScale(112)).toEqual({ top: 150, ticks: [50, 100, 150] })
     expect(niceScale(9.5)).toEqual({ top: 10, ticks: [5, 10] })
     expect(niceScale(40)).toEqual({ top: 40, ticks: [20, 40] })
+    expect(niceScale(NaN)).toEqual({ top: 6, ticks: [2, 4, 6] })
+    expect(niceScale(Infinity)).toEqual({ top: 6, ticks: [2, 4, 6] })
   })
 
   it('turns values into bar heights', () => {

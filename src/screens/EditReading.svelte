@@ -79,7 +79,7 @@
       const plan = await deleteReading(original.id)
       if (plan.ok) {
         location.hash = hrefs.readings
-        notify('Relevé supprimé', plan.undo)
+        notify('Relevé supprimé', plan.undo, false)
       }
     } finally {
       saving = false

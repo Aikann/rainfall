@@ -49,7 +49,7 @@
   /* Text on tint: >= 7:1 in both tones. */
   .less {
     background: #fdebdd;
-    color: #8a3d08;
+    color: #7a3506;
   }
 
   .more {

@@ -5,6 +5,8 @@
   import Icon from './Icon.svelte'
 
   let busy = $state(false)
+  // Svelte transitions bypass the CSS reduced-motion rule.
+  const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240
 
   async function undo() {
     const action = app.notice?.undo
@@ -25,7 +27,7 @@
 <!-- At the top, so it never covers the big buttons at the bottom of the screen. -->
 <div class="region" role="status" aria-live="polite">
   {#if app.notice}
-    <div class="toast" transition:fly={{ y: -24, duration: 240, easing: cubicOut }}>
+    <div class="toast" transition:fly={{ y: -24, duration, easing: cubicOut }}>
       {#if app.notice.success}
         <span class="check"><Icon name="check" size={1.1} strokeWidth={3} /></span>
       {/if}
