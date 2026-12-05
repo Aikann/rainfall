@@ -77,8 +77,7 @@ test('sends unknown addresses to the home screen', async ({ page }) => {
 test('greets the user by the first name entered at first launch', async ({ page }) => {
   await page.goto('/#/welcome')
   await expect(heading(page, 'Bienvenue')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Coller le code' })).toBeVisible()
   await page.getByRole('textbox', { name: 'Votre prénom' }).fill('Camille')
-  await page.getByRole('button', { name: 'Continuer sans code' }).click()
+  await page.getByRole('button', { name: 'Commencer' }).click()
   await expect(heading(page, 'Bonjour Camille')).toBeVisible()
 })

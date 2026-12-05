@@ -104,6 +104,17 @@ export function formatMoment(date: Date, now: Date): string {
   return `le ${day} à ${time}`
 }
 
+/**
+ * A moment after "de" with French elision: `d’hier à 8 h`, `d’aujourd’hui à 8 h`,
+ * `de mardi à 8 h`, `du 3 décembre à 8 h`.
+ */
+export function formatMomentAfterDe(date: Date, now: Date): string {
+  const moment = formatMoment(date, now)
+  if (moment.startsWith('le ')) return `du ${moment.slice(3)}`
+  if (/^[aeiouh]/.test(moment)) return `d’${moment}`
+  return `de ${moment}`
+}
+
 /** `Mardi 3 décembre à 8 h 10`. */
 export function formatDateTime(date: Date): string {
   return `${formatLongDate(date)} à ${formatTime(date)}`

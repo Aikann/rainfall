@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from '../lib/app-store.svelte'
+  import { clock } from '../lib/clock.svelte'
   import { activeReadings, toMs, type Reading } from '../lib/domain'
   import { formatAmount, formatMoment, formatMonthYear, formatWeekdayAndDay } from '../lib/format'
   import { readingTags } from '../lib/reading-tags'
@@ -8,8 +9,6 @@
   import Card from '../lib/ui/Card.svelte'
   import ListRow from '../lib/ui/ListRow.svelte'
   import Tag from '../lib/ui/Tag.svelte'
-
-  const now = new Date()
 
   /** Newest first, grouped by the month of the reading. */
   let groups = $derived.by(() => {
@@ -43,7 +42,7 @@
         {#each group.readings as reading (reading.id)}
           <ListRow
             label={formatWeekdayAndDay(new Date(reading.end))}
-            detail={`depuis ${formatMoment(new Date(reading.start), now)}`}
+            detail={`depuis ${formatMoment(new Date(reading.start), clock.now)}`}
             value={`${formatAmount(reading.amountMm)} mm`}
             strongValue
             href={hrefs.edit(reading.id)}

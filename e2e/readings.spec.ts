@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openApp, recordFirstReading } from './helpers.ts'
+import { hoursAgo, openApp, recordFirstReading } from './helpers.ts'
 
 test.beforeEach(async ({ page }) => {
   await openApp(page)
@@ -31,7 +31,7 @@ test('"Pas de pluie" records 0 mm in one tap and can be undone', async ({ page }
 test('a new reading continues from the previous one', async ({ page }) => {
   await recordFirstReading(page, 2)
   await page.getByRole('link', { name: 'Nouveau relevé' }).click()
-  await expect(page.getByTestId('interval-start')).toContainText('depuis aujourd’hui à')
+  await expect(page.getByTestId('interval-start')).toContainText(/depuis (aujourd’hui|hier) à/)
   await page.getByRole('button', { name: 'Plus 0,5 mm' }).click()
   await page.getByRole('button', { name: 'Enregistrer' }).click()
   await expect(page.getByTestId('last-amount')).toHaveText(/0,5/)
@@ -57,7 +57,7 @@ test('gauge not emptied: the new reading replaces the previous one', async ({ pa
 })
 
 test('a reading over several days asks whether the rain fell since yesterday', async ({ page }) => {
-  await recordFirstReading(page, 4, 4)
+  await recordFirstReading(page, 4, 4 * 24 + 6)
   await expect(
     page.getByText('La pluie est-elle tombée depuis hier à la même heure ?'),
   ).toBeVisible()
@@ -70,7 +70,7 @@ test('a reading over several days asks whether the rain fell since yesterday', a
 })
 
 test('"Non, ou je ne sais pas" keeps one reading over several days', async ({ page }) => {
-  await recordFirstReading(page, 4, 4)
+  await recordFirstReading(page, 4, 4 * 24 + 6)
   await page.getByRole('button', { name: 'Non, ou je ne sais pas' }).click()
   await page.getByRole('link', { name: 'Relevés' }).click()
   await expect(page.getByRole('link', { name: /mm/ })).toHaveCount(1)
@@ -96,9 +96,10 @@ test('a reading can be corrected and deleted from the list', async ({ page }) =>
 test('an edit that would overlap another reading is refused with an explanation', async ({
   page,
 }) => {
-  await recordFirstReading(page, 2, 2)
+  await recordFirstReading(page, 2)
   await page.getByRole('link', { name: 'Nouveau relevé' }).click()
   await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByRole('status')).toContainText('Relevé enregistré')
 
   await page.getByRole('link', { name: 'Relevés' }).click()
   // The newest reading is listed first; move its start before the previous one's start.
@@ -112,6 +113,36 @@ test('an edit that would overlap another reading is refused with an explanation'
   )
   await page.getByRole('button', { name: 'Enregistrer' }).click()
   await expect(page.getByRole('alert')).toContainText('chevauche')
+})
+
+test('undoing a correction brings the reading back as it was', async ({ page }) => {
+  await recordFirstReading(page, 2)
+  await page.getByRole('link', { name: 'Relevés' }).click()
+  await page.getByRole('link', { name: /1 mm/ }).click()
+  await page.getByRole('button', { name: 'Plus 0,5 mm' }).click()
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByRole('link', { name: /1,5 mm/ })).toBeVisible()
+
+  await page.getByRole('status').getByRole('button', { name: 'Annuler' }).click()
+  await expect(page.getByRole('link', { name: /1 mm/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /1,5 mm/ })).toHaveCount(0)
+})
+
+test('"Pas de pluie" right after a reading is not recorded twice', async ({ page }) => {
+  await page.goto('/#/new')
+  await page.getByLabel('Depuis quand le pluviomètre recueille-t-il la pluie ?').fill(hoursAgo(6))
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByRole('status')).toContainText('Relevé enregistré')
+  await page.getByRole('button', { name: 'Pas de pluie' }).click()
+  await expect(page.getByRole('status')).toContainText('vient déjà d’être enregistré')
+})
+
+test('the first launch requires a first name', async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage()
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible()
+  await page.getByRole('button', { name: 'Commencer' }).click()
+  await expect(page.getByRole('alert')).toContainText('Indiquez votre prénom')
 })
 
 test('the first launch asks for the first name', async ({ browser }) => {

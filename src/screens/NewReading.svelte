@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { app, notify, recordReading, undoPlan } from '../lib/app-store.svelte'
+  import { tick } from 'svelte'
+  import { app, notify, recordReading } from '../lib/app-store.svelte'
+  import { clock } from '../lib/clock.svelte'
   import {
     asksRainSinceYesterday,
-    defaultInterval,
-    durationMs,
+    coveredDays,
     effectiveDraft,
     latestReading,
     type NewReadingInput,
     type ReadingDraft,
+    toLocalIso,
   } from '../lib/domain'
-  import { formatAmount, formatDayCount, formatMoment } from '../lib/format'
+  import { formatAmount, formatDayCount, formatMoment, formatMomentAfterDe } from '../lib/format'
   import { describeValidationErrors } from '../lib/messages'
   import IntervalFields from '../lib/reading-form/IntervalFields.svelte'
   import { inputValueOf, instantFromInput } from '../lib/reading-form/interval-input'
@@ -23,16 +25,19 @@
   import SegmentedControl from '../lib/ui/SegmentedControl.svelte'
   import Stepper from '../lib/ui/Stepper.svelte'
 
-  // The proposed interval (rule 2) is fixed when the screen opens.
-  const opened = new Date()
-  const previous = latestReading(app.readings)
-  const proposed = defaultInterval(app.readings, opened)
-
+  // Rule 2: the reading runs from the end of the latest reading until it is
+  // saved. Derived, so an undo made meanwhile is taken into account.
+  let previous = $derived(latestReading(app.readings))
   let amount = $state(0)
   let emptied = $state<'yes' | 'no'>('yes')
-  let editingInterval = $state(proposed.start === undefined)
-  let startValue = $state(inputValueOf(proposed.start))
-  let endValue = $state(inputValueOf(proposed.end))
+  /** The interval fields are shown: always for the very first reading. */
+  let editingInterval = $state(false)
+  let showFields = $derived(editingInterval || previous === undefined)
+  /** The instants the fields were filled with, kept exact while unchanged (seconds). */
+  let fieldStart = $state<string>()
+  let fieldEnd = $state<string>(toLocalIso(new Date()))
+  let startValue = $state('')
+  let endValue = $state(inputValueOf(fieldEnd))
   let snow = $state(false)
   let snowDepth = $state('')
   let comment = $state('')
@@ -47,14 +52,22 @@
     { value: 'no', label: 'Non' },
   ] as const
 
-  // What the interval card says, following the "emptied?" answer (rule 3).
-  let shownStart = $derived(
-    emptied === 'no' && previous ? previous.start : instantFromInput(startValue, proposed.start),
-  )
+  let notEmptied = $derived(emptied === 'no' && previous !== undefined)
+
+  function editInterval() {
+    fieldStart = previous?.end
+    fieldEnd = toLocalIso(new Date())
+    startValue = inputValueOf(fieldStart)
+    endValue = inputValueOf(fieldEnd)
+    editingInterval = true
+  }
+
+  // With "Non" the reading starts where the previous one started (rule 3).
+  let lockedStartValue = $derived(notEmptied && previous ? inputValueOf(previous.start) : undefined)
 
   function buildInput(): Omit<NewReadingInput, 'rainOnlySinceYesterday'> | null {
-    const start = instantFromInput(startValue, proposed.start)
-    const end = instantFromInput(endValue, proposed.end)
+    const start = showFields ? instantFromInput(startValue, fieldStart) : (previous?.end ?? null)
+    const end = showFields ? instantFromInput(endValue, fieldEnd) : toLocalIso(new Date())
     const depth = parseSnowDepth(snowDepth)
     const problems: string[] = []
     if (!start) problems.push('Indiquez le début de la période.')
@@ -80,11 +93,11 @@
       const plan = await recordReading(input)
       if (!plan.ok) {
         errors = describeValidationErrors(plan.errors)
-        step = 'form'
+        await showStep('form')
         return
       }
       location.hash = hrefs.home
-      notify('Relevé enregistré', () => undoPlan(plan))
+      notify('Relevé enregistré', plan.undo)
     } finally {
       saving = false
     }
@@ -97,23 +110,23 @@
     if (!input) return
     if (asksRainSinceYesterday(app.readings, input, new Date())) {
       pending = input
-      step = 'question'
-      window.scrollTo(0, 0)
+      void showStep('question')
       return
     }
     void save(input)
   }
 
+  /** Switches between the form and the question, moving focus to the new title. */
+  async function showStep(next: 'form' | 'question') {
+    step = next
+    await tick()
+    window.scrollTo(0, 0)
+    document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
+  }
+
   function answer(rainOnlySinceYesterday: boolean) {
     if (pending && !saving) void save({ ...pending, rainOnlySinceYesterday })
   }
-
-  /** "de mardi à 8 h", "du 3 décembre à 8 h": the previous reading, for the hint. */
-  let previousMoment = $derived.by(() => {
-    if (!previous) return ''
-    const moment = formatMoment(new Date(previous.end), opened)
-    return moment.startsWith('le ') ? `du ${moment.slice(3)}` : `de ${moment}`
-  })
 
   // Facts shown by the multi-day question.
   let questionDraft = $derived(
@@ -125,11 +138,11 @@
   <section class="question" aria-labelledby="question-title">
     <div class="badge"><Icon name="calendar" size={1.9} strokeWidth={2} /></div>
     <h1 id="question-title" tabindex="-1">
-      Ce relevé couvre {formatDayCount(Math.round(durationMs(questionDraft) / 86_400_000))}
+      Ce relevé couvre {formatDayCount(coveredDays(questionDraft).length)}
     </h1>
     <p class="lead">
       <strong>{formatAmount(questionDraft.amountMm)} mm</strong> recueillis depuis
-      {formatMoment(new Date(questionDraft.start), new Date())}.
+      {formatMoment(new Date(questionDraft.start), clock.now)}.
     </p>
     <Card>
       <p class="ask">La pluie est-elle tombée depuis hier à la même heure ?</p>
@@ -143,31 +156,33 @@
         Non, ou je ne sais pas
       </button>
     </div>
-    <button type="button" class="back" onclick={() => (step = 'form')}>Revenir au relevé</button>
+    <button type="button" class="back" onclick={() => showStep('form')}>Revenir au relevé</button>
   </section>
 {:else}
   <PageHeader title="Nouveau relevé" backHref={hrefs.home} backLabel="Annuler" layout="inline" />
 
   <form class="form" onsubmit={submit} novalidate>
     <Card padding="compact">
-      {#if editingInterval}
+      {#if showFields}
         <IntervalFields
           bind:start={startValue}
           bind:end={endValue}
-          askStart={proposed.start === undefined}
+          askStart={previous === undefined}
+          lockedStart={lockedStartValue}
         />
       {:else}
         <div class="interval">
           <div>
             <p class="muted">Pluie tombée</p>
             <p class="strong" data-testid="interval-start">
-              depuis {shownStart ? formatMoment(new Date(shownStart), opened) : '…'}
+              depuis {formatMoment(
+                new Date(notEmptied && previous ? previous.start : (previous?.end ?? clock.now)),
+                clock.now,
+              )}
             </p>
             <p class="strong">jusqu’à maintenant</p>
           </div>
-          <button type="button" class="edit" onclick={() => (editingInterval = true)}>
-            Modifier
-          </button>
+          <button type="button" class="edit" onclick={editInterval}> Modifier </button>
         </div>
       {/if}
     </Card>
@@ -190,7 +205,7 @@
         />
         {#if emptied === 'no'}
           <p class="hint" data-testid="replace-hint">
-            Ce relevé remplacera celui {previousMoment}
+            Ce relevé remplacera celui {formatMomentAfterDe(new Date(previous.end), clock.now)}
             ({formatAmount(previous.amountMm)} mm).
           </p>
         {/if}

@@ -1,8 +1,5 @@
 <script lang="ts">
-  import { app, dismissNotice } from '../app-store.svelte'
-
-  /** Lifts the toast above the bottom tab bar. */
-  let { aboveTabs = false }: { aboveTabs?: boolean } = $props()
+  import { app, dismissNotice, notify } from '../app-store.svelte'
 
   let busy = $state(false)
 
@@ -12,15 +9,18 @@
     busy = true
     try {
       await action()
+      dismissNotice()
+    } catch {
+      notify('Impossible d’annuler : un autre relevé occupe déjà cette période.')
     } finally {
       busy = false
-      dismissNotice()
     }
   }
 </script>
 
 <!-- Always in the DOM so screen readers announce changes (aria-live). -->
-<div class="region" class:above-tabs={aboveTabs} role="status" aria-live="polite">
+<!-- At the top, so it never covers the big buttons at the bottom of the screen. -->
+<div class="region" role="status" aria-live="polite">
   {#if app.notice}
     <div class="toast">
       <span>{app.notice.text}</span>
@@ -36,16 +36,12 @@
     position: fixed;
     left: 0;
     right: 0;
-    bottom: calc(env(safe-area-inset-bottom) + 16px);
+    top: calc(env(safe-area-inset-top) + 12px);
     display: flex;
     justify-content: center;
     padding: 0 var(--page-padding);
     pointer-events: none;
     z-index: 10;
-  }
-
-  .region.above-tabs {
-    bottom: calc(env(safe-area-inset-bottom) + 6rem);
   }
 
   .toast {

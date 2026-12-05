@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, deleteReading, editReading, notify, undoPlan } from '../lib/app-store.svelte'
+  import { app, deleteReading, editReading, notify } from '../lib/app-store.svelte'
   import type { ReadingDraft } from '../lib/domain'
   import { formatAmount } from '../lib/format'
   import { describeValidationErrors } from '../lib/messages'
@@ -62,7 +62,7 @@
         return
       }
       location.hash = hrefs.readings
-      notify('Relevé corrigé', () => undoPlan({ ok: true, writes: [original] }))
+      notify('Relevé corrigé', plan.undo)
     } finally {
       saving = false
     }
@@ -79,7 +79,7 @@
       const plan = await deleteReading(original.id)
       if (plan.ok) {
         location.hash = hrefs.readings
-        notify('Relevé supprimé', () => undoPlan(plan))
+        notify('Relevé supprimé', plan.undo)
       }
     } finally {
       saving = false

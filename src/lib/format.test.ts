@@ -6,6 +6,7 @@ import {
   formatDateTime,
   formatDayCount,
   formatMoment,
+  formatMomentAfterDe,
   formatMonthYear,
   formatTime,
   formatWeekdayAndDay,
@@ -121,6 +122,13 @@ describe('moments and dates', () => {
     expect(formatMoment(new Date(2026, 11, 1, 8, 10), now)).toBe('mardi à 8 h 10')
     expect(formatMoment(new Date(2026, 10, 20, 8, 0), now)).toBe('le 20 novembre à 8 h')
     expect(formatMoment(new Date(2025, 10, 20, 8, 0), now)).toBe('le 20 novembre 2025 à 8 h')
+  })
+
+  it('elides "de" before a vowel', () => {
+    expect(formatMomentAfterDe(new Date(2026, 11, 5, 7, 0), now)).toBe('d’aujourd’hui à 7 h')
+    expect(formatMomentAfterDe(new Date(2026, 11, 4, 18, 0), now)).toBe('d’hier à 18 h')
+    expect(formatMomentAfterDe(new Date(2026, 11, 1, 8, 0), now)).toBe('de mardi à 8 h')
+    expect(formatMomentAfterDe(new Date(2026, 10, 20, 8, 0), now)).toBe('du 20 novembre à 8 h')
   })
 
   it('formats full dates and list labels', () => {

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { app, notify, recordReading, undoPlan } from '../lib/app-store.svelte'
+  import { app, notify, recordReading } from '../lib/app-store.svelte'
+  import { clock } from '../lib/clock.svelte'
   import {
     activeReadings,
     coveredDays,
@@ -8,6 +9,7 @@
     monthKey,
     summarizeMonth,
     toLocalIso,
+    toMs,
   } from '../lib/domain'
   import { formatAmount, formatDateTime, formatDayCount, formatLongDate } from '../lib/format'
   import { describeValidationErrors } from '../lib/messages'
@@ -16,9 +18,12 @@
   import Card from '../lib/ui/Card.svelte'
   import IconButton from '../lib/ui/IconButton.svelte'
 
-  const now = new Date()
-  const today = formatLongDate(now)
-  const monthName = new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(now)
+  /** A second tap within this delay is ignored (it would record an empty interval). */
+  const REPEAT_GUARD_MS = 2 * 60_000
+
+  let now = $derived(clock.now)
+  let today = $derived(formatLongDate(now))
+  let monthName = $derived(new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(now))
 
   let greeting = $derived(app.settings.firstName ? `Bonjour ${app.settings.firstName}` : 'Bonjour')
   let last = $derived(latestReading(app.readings))
@@ -39,6 +44,10 @@
       location.hash = hrefs.newReading
       return
     }
+    if (Date.now() - toMs(last.end) < REPEAT_GUARD_MS) {
+      notify('Ce relevé vient déjà d’être enregistré')
+      return
+    }
     saving = true
     try {
       const plan = await recordReading({
@@ -51,7 +60,7 @@
         },
         gaugeEmptied: true,
       })
-      if (plan.ok) notify('Pas de pluie : c’est noté', () => undoPlan(plan))
+      if (plan.ok) notify('Pas de pluie : c’est noté', plan.undo)
       else notify(describeValidationErrors(plan.errors).join(' '))
     } finally {
       saving = false

@@ -76,7 +76,7 @@
   {#if app.ready && tab !== null}
     <TabBar active={tab} />
   {/if}
-  <Toast aboveTabs={tab !== null} />
+  <Toast />
 </div>
 
 <style>

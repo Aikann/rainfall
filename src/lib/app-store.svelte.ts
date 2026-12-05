@@ -78,24 +78,38 @@ export async function updateSettings(changes: Partial<Settings>): Promise<void> 
   await refresh()
 }
 
-async function apply(plan: Plan): Promise<Plan> {
-  if (plan.ok) {
-    await repo().saveReadings(plan.writes)
-    await refresh()
-  }
-  return plan
+/** A plan once applied: on success, `undo` puts every written reading back as it was. */
+export type Applied =
+  { ok: true; writes: Reading[]; undo: () => Promise<void> } | Extract<Plan, { ok: false }>
+
+async function apply(plan: Plan): Promise<Applied> {
+  if (!plan.ok) return plan
+  // "Before" images: the stored version of each reading, or nothing for new ones.
+  const before = plan.writes.map((w) => app.readings.find((r) => r.id === w.id))
+  await repo().saveReadings(plan.writes)
+  await refresh()
+  return { ...plan, undo: () => restore(plan.writes, before) }
+}
+
+/** Undoes writes: changed readings get their previous version back, new ones are deleted. */
+async function restore(writes: Reading[], before: (Reading | undefined)[]): Promise<void> {
+  const updatedAt = toLocalIso(new Date())
+  await repo().saveReadings(
+    writes.map((w, i) => ({ ...(before[i] ?? { ...w, deleted: true }), updatedAt })),
+  )
+  await refresh()
 }
 
 /** Records a new reading (rules 1, 3 and 4); returns the errors if it is refused. */
-export function recordReading(input: NewReadingInput): Promise<Plan> {
+export function recordReading(input: NewReadingInput): Promise<Applied> {
   return apply(planNewReading(app.readings, input, { now: new Date(), newId: newReadingId }))
 }
 
-export function editReading(id: string, changes: Partial<ReadingDraft>): Promise<Plan> {
+export function editReading(id: string, changes: Partial<ReadingDraft>): Promise<Applied> {
   return apply(planEditReading(app.readings, id, changes, new Date()))
 }
 
-export function deleteReading(id: string): Promise<Plan> {
+export function deleteReading(id: string): Promise<Applied> {
   return apply(planDeleteReading(app.readings, id, new Date()))
 }
 
@@ -115,19 +129,4 @@ export function notify(text: string, undo?: () => Promise<void>): void {
 export function dismissNotice(): void {
   clearTimeout(noticeTimer)
   app.notice = undefined
-}
-
-/**
- * Undoes a recorded plan: readings it created are deleted, readings it
- * deleted (gauge not emptied) are restored. Used by the "Annuler" button.
- */
-export async function undoPlan(plan: Extract<Plan, { ok: true }>): Promise<void> {
-  const now = new Date()
-  const writes = plan.writes.map((r) =>
-    r.deleted
-      ? { ...r, deleted: false, updatedAt: toLocalIso(now) }
-      : { ...r, deleted: true, updatedAt: toLocalIso(now) },
-  )
-  await repo().saveReadings(writes)
-  await refresh()
 }
