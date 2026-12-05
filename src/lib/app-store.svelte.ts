@@ -28,6 +28,11 @@ type AppState = {
   settings: Settings
   /** Changes not yet backed up online. */
   pendingBackup: number
+  /**
+   * Demo mode (`?demo` in the address): fake readings in a separate local
+   * database, never backed up. Lets the history be tried without real data.
+   */
+  demo: boolean
   /** Set when local storage cannot be opened (e.g. private browsing). */
   storageError?: string
   /** Short confirmation shown at the bottom of the screen ("Relevé enregistré"). */
@@ -39,6 +44,7 @@ export const app = $state<AppState>({
   readings: [],
   settings: { ...DEFAULT_SETTINGS },
   pendingBackup: 0,
+  demo: false,
 })
 
 let repository: Repository | undefined
@@ -59,10 +65,23 @@ async function refresh(): Promise<void> {
   app.pendingBackup = outbox.length
 }
 
+const DEMO_DB_NAME = 'rainfall-demo'
+
+async function seedDemo(repo: Repository): Promise<void> {
+  if ((await repo.listReadings()).length > 0) return
+  const { demoReadings } = await import('./demo-data')
+  await repo.replaceAll({
+    readings: demoReadings(new Date()),
+    settings: { ...(await repo.getSettings()), firstName: 'Démo' },
+  })
+}
+
 /** Opens local storage and loads everything. Call once at start-up. */
 export async function initApp(): Promise<void> {
   try {
-    repository = await Repository.open()
+    app.demo = new URLSearchParams(location.search).has('demo')
+    repository = await Repository.open(app.demo ? DEMO_DB_NAME : undefined)
+    if (app.demo) await seedDemo(repository)
     await refresh()
     void requestPersistentStorage()
   } catch (error) {

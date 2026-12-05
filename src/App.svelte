@@ -47,6 +47,12 @@
 <svelte:window {onhashchange} ononline={() => (online = true)} onoffline={() => (online = false)} />
 
 <div class="app">
+  {#if app.demo}
+    <p class="demo-banner">
+      Mode démonstration : données fictives.
+      <a href={location.pathname}>Quitter</a>
+    </p>
+  {/if}
   <main bind:this={main} class:with-tabs={tab !== null}>
     {#if !app.ready}
       <!-- Local data loads in a few milliseconds: nothing to show meanwhile. -->
@@ -61,7 +67,7 @@
     {:else if route.name === 'new'}
       <NewReading />
     {:else if route.name === 'history'}
-      <History view={route.view} />
+      <History view={route.view} period={route.period} />
     {:else if route.name === 'readings'}
       <Readings />
     {:else if route.name === 'edit'}
@@ -80,6 +86,21 @@
 </div>
 
 <style>
+  .demo-banner {
+    margin: 0;
+    padding: 8px var(--page-padding);
+    background: var(--color-warning-tint);
+    color: var(--color-text);
+    font-size: var(--text-secondary);
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .demo-banner a {
+    color: var(--color-primary);
+    margin-left: 0.4em;
+  }
+
   .app {
     min-height: calc(100dvh - env(safe-area-inset-top));
     display: flex;

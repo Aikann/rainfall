@@ -35,7 +35,7 @@ real iPhone happens with the end user (step 7, or earlier if convenient).
 | ---------------- | ------------------------------------------------------------------- |
 | Language / UI    | TypeScript, Svelte 5, Vite                                          |
 | Routing          | Hash-based (`#/history`), safe on GitHub Pages                      |
-| Charts           | Hand-made SVG components (no chart library)                         |
+| Charts           | Hand-made HTML/CSS bar charts (no chart library), table for readers |
 | Local storage    | IndexedDB through the `idb` wrapper                                 |
 | PWA              | `vite-plugin-pwa` (manifest, service worker, offline cache)         |
 | Font             | Atkinson Hyperlegible, self-hosted (`@fontsource`), works offline   |
@@ -188,10 +188,18 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
 
 ### Step 5 — History
 
-- Month and year views with SVG charts, totals, comparisons, stat tiles,
-  previous/next navigation, legends; accessible labels on every chart.
-- Settings: text size, rainy-day threshold (advanced section).
-- **Maintainer check**: browse seeded demo data (a dev-only seeding command).
+- Month and year views with bar charts, totals, comparisons, stat tiles,
+  previous/next navigation (`#/history/month/YYYY-MM`, `#/history/year/YYYY`),
+  legends; every chart has a visually hidden table of its values.
+- Month: one bar per day (dotted = no reading, nothing for future days);
+  multi-day readings listed apart; rainy days and wettest day.
+- Year: this year vs last year per month; total compared with last year at
+  the same date (a past year: as a whole); rainy days and wettest month.
+- Settings: rainy-day threshold (0,2 / 0,5 / 1 / 2 mm) in the advanced section.
+- **Demo mode**: opening the app with `?demo` in the address uses a separate
+  local database filled with two years of fake readings, with a banner; it is
+  never backed up. This is how the history is tried without real data.
+- **Maintainer check**: https://aikann.github.io/rainfall/?demo
 
 ### Step 6 — Online backup
 

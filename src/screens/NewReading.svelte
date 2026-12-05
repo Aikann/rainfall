@@ -35,9 +35,10 @@
   let showFields = $derived(editingInterval || previous === undefined)
   /** The instants the fields were filled with, kept exact while unchanged (seconds). */
   let fieldStart = $state<string>()
-  let fieldEnd = $state<string>(toLocalIso(new Date()))
+  const openedAt = toLocalIso(new Date())
+  let fieldEnd = $state<string>(openedAt)
   let startValue = $state('')
-  let endValue = $state(inputValueOf(fieldEnd))
+  let endValue = $state(inputValueOf(openedAt))
   let snow = $state(false)
   let snowDepth = $state('')
   let comment = $state('')

@@ -33,6 +33,21 @@ describe('parseRoute', () => {
     expect(parseRoute('#/nowhere')).toEqual({ name: 'home' })
     expect(parseRoute('#/history/week')).toEqual({ name: 'home' })
     expect(parseRoute('#/history/year/extra')).toEqual({ name: 'home' })
+    expect(parseRoute('#/history/month/2026-13')).toEqual({ name: 'home' })
+    expect(parseRoute('#/history/year/2026/x')).toEqual({ name: 'home' })
+  })
+
+  it('opens a given month or year of the history', () => {
+    expect(parseRoute('#/history/month/2026-11')).toEqual({
+      name: 'history',
+      view: 'month',
+      period: '2026-11',
+    })
+    expect(parseRoute('#/history/year/2025')).toEqual({
+      name: 'history',
+      view: 'year',
+      period: '2025',
+    })
     expect(parseRoute('#/settings/extra')).toEqual({ name: 'home' })
     expect(parseRoute('#/Settings')).toEqual({ name: 'home' })
   })
@@ -45,6 +60,8 @@ describe('routeHref', () => {
     { name: 'new' },
     { name: 'history', view: 'month' },
     { name: 'history', view: 'year' },
+    { name: 'history', view: 'month', period: '2026-11' },
+    { name: 'history', view: 'year', period: '2025' },
     { name: 'readings' },
     { name: 'edit', id: 'abc-123' },
     { name: 'settings' },

@@ -9,7 +9,8 @@ export type Route =
   | { name: 'welcome' }
   | { name: 'home' }
   | { name: 'new' }
-  | { name: 'history'; view: HistoryView }
+  /** `period`: `YYYY-MM` (month view) or `YYYY` (year view); absent = the current one. */
+  | { name: 'history'; view: HistoryView; period?: string }
   | { name: 'readings' }
   | { name: 'edit'; id: string }
   | { name: 'settings' }
@@ -25,10 +26,13 @@ export function parseRoute(hash: string): Route {
 
   if (first === '') return HOME
   if (first === 'history') {
-    if (rest.length > 0) return HOME
-    if (second === undefined || second === 'month') return { name: 'history', view: 'month' }
-    if (second === 'year') return { name: 'history', view: 'year' }
-    return HOME
+    const [period, ...extra] = rest
+    if (extra.length > 0) return HOME
+    if (second === undefined) return { name: 'history', view: 'month' }
+    if (second !== 'month' && second !== 'year') return HOME
+    if (period === undefined) return { name: 'history', view: second }
+    const valid = second === 'month' ? /^\d{4}-(0[1-9]|1[0-2])$/ : /^\d{4}$/
+    return valid.test(period) ? { name: 'history', view: second, period } : HOME
   }
   if (first === 'readings' && second !== undefined) {
     return rest.length === 0 ? { name: 'edit', id: decodeURIComponent(second) } : HOME
@@ -51,7 +55,7 @@ export function routeHref(route: Route): string {
     case 'home':
       return '#/'
     case 'history':
-      return `#/history/${route.view}`
+      return `#/history/${route.view}${route.period ? `/${route.period}` : ''}`
     case 'edit':
       return `#/readings/${encodeURIComponent(route.id)}`
     default:
