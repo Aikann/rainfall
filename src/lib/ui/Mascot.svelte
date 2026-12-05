@@ -19,7 +19,13 @@
   onclick={() => plays++}
 >
   {#key plays}
-    <svg class="mascot" viewBox="0 0 150 160" aria-hidden="true" focusable="false">
+    <svg
+      class="mascot"
+      class:replay-now={plays > 0}
+      viewBox="0 0 150 160"
+      aria-hidden="true"
+      focusable="false"
+    >
       <defs>
         <linearGradient id="{id}-body" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#5b97e6" />
@@ -70,6 +76,7 @@
   .replay {
     flex: none;
     display: flex;
+    align-items: center;
     padding: 0;
     border: none;
     background: none;
@@ -103,6 +110,12 @@
     transform-origin: center;
     opacity: 0;
     animation: splash 1.1s ease-out 0.15s both;
+  }
+
+  /* A tap replays at once: no pause with the drop missing. */
+  .replay-now .body,
+  .replay-now .splash {
+    animation-delay: 0s;
   }
 
   @keyframes drop-in {
