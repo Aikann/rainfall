@@ -81,3 +81,13 @@ test('greets the user by the first name entered at first launch', async ({ page 
   await page.getByRole('button', { name: 'Commencer' }).click()
   await expect(heading(page, 'Bonjour Camille')).toBeVisible()
 })
+
+test('the mascot greets again when tapped', async ({ page }) => {
+  await openApp(page)
+  const mascot = page.getByTestId('mascot')
+  const drawing = await mascot.locator('svg').elementHandle()
+  await mascot.click()
+  // A new drawing replaces the old one, which restarts the animation.
+  await expect.poll(async () => drawing?.evaluate((svg) => svg.isConnected)).toBe(false)
+  await expect(mascot.locator('svg')).toHaveCount(1)
+})
