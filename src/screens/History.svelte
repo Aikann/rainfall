@@ -59,8 +59,7 @@
     let nextPeriod: string | undefined
     if (nextView === 'year' && selected.slice(0, 4) !== currentYear) {
       nextPeriod = selected.slice(0, 4)
-    }
-    else if (view === 'year' && selected !== currentYear) nextPeriod = `${selected}-12`
+    } else if (view === 'year' && selected !== currentYear) nextPeriod = `${selected}-12`
     location.hash = routeHref({ name: 'history', view: nextView, period: nextPeriod })
   }
 
