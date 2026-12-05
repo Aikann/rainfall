@@ -19,6 +19,7 @@
   import Card from '../lib/ui/Card.svelte'
   import Icon from '../lib/ui/Icon.svelte'
   import IconButton from '../lib/ui/IconButton.svelte'
+  import Mascot from '../lib/ui/Mascot.svelte'
 
   /** A second tap within this delay is ignored (it would record an empty interval). */
   const REPEAT_GUARD_MS = 2 * 60_000
@@ -80,8 +81,11 @@
 </div>
 
 <div class="greeting">
-  <h1 tabindex="-1">{greeting}</h1>
-  <p class="date" data-testid="today">{today}</p>
+  <Mascot />
+  <div class="greeting-text">
+    <h1 tabindex="-1">{greeting}</h1>
+    <p class="date" data-testid="today">{today}</p>
+  </div>
 </div>
 
 <Card href={last ? hrefs.readings : undefined} as="section" labelledby="last-reading-title">
@@ -170,6 +174,13 @@
   }
 
   .greeting {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .greeting-text {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 0.2rem;

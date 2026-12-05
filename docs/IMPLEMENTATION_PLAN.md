@@ -255,4 +255,7 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
   the bottom, totals counting up, screens fading in, hold-to-repeat − / +.
   Everything respects `prefers-reduced-motion`; contrast and text sizes are
   unchanged.
+  A rain-drop mascot (mockup "D · Goutte brillante") stands next to the
+  greeting: it drops in, bounces with a small splash and settles each time
+  the home screen opens (`src/lib/ui/Mascot.svelte`, decorative).
 - **Later**: daily reminder notifications.
