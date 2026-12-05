@@ -15,6 +15,7 @@ import {
   validateDraft,
 } from './intervals'
 import { at, date, draft, reading } from './test-fixtures'
+import { attributedDay } from './attribution'
 
 describe('rule 1 — readings never overlap', () => {
   const monday = reading('2026-04-06 08:00', '2026-04-07 08:00', 2)
@@ -243,18 +244,18 @@ describe('rule 4 — multi-day readings', () => {
 })
 
 describe('rule 4 — "rain fell only since yesterday" split', () => {
-  it('splits into a declared-dry 0 mm reading until yesterday 00:00 and a measured reading after', () => {
+  it('splits into a declared-dry 0 mm reading until 24 h before the reading and a measured 24 h reading', () => {
     const d = draft('2026-04-05 08:00', '2026-04-08 08:00', 4, { snow: true, comment: 'neige' })
     expect(splitRainSinceYesterday(d)).toEqual([
       {
         start: at('2026-04-05 08:00'),
-        end: at('2026-04-07 00:00'),
+        end: at('2026-04-07 08:00'),
         amountMm: 0,
         kind: 'declared-dry',
         snow: false,
       },
       {
-        start: at('2026-04-07 00:00'),
+        start: at('2026-04-07 08:00'),
         end: at('2026-04-08 08:00'),
         amountMm: 4,
         kind: 'measured',
@@ -270,52 +271,38 @@ describe('rule 4 — "rain fell only since yesterday" split', () => {
     expect(intervalsOverlap(dry, wet)).toBe(false)
   })
 
-  it('a morning reading gives a measured part of at most 36 h, attributed by the day rule', () => {
-    const [, wet] = splitRainSinceYesterday(draft('2026-04-05 08:00', '2026-04-08 08:00', 4))
-    expect(isMultiDay(wet)).toBe(false)
+  it('the measured part is never multi-day, whatever the time of the reading', () => {
+    for (const hour of ['00:00', '08:00', '12:00', '18:00', '23:30']) {
+      const [, wet] = splitRainSinceYesterday(draft('2026-04-05 08:00', `2026-04-08 ${hour}`, 4))
+      expect(isMultiDay(wet)).toBe(false)
+    }
   })
 
-  it('an afternoon reading gives a measured part still longer than 36 h (still multi-day)', () => {
-    const [, wet] = splitRainSinceYesterday(draft('2026-04-05 18:00', '2026-04-08 18:00', 4))
-    expect(wet.start).toBe(at('2026-04-07 00:00'))
-    expect(isMultiDay(wet)).toBe(true)
+  it('a morning reading is attributed to the day before, an evening reading to its own day', () => {
+    const [, morning] = splitRainSinceYesterday(draft('2026-04-05 08:00', '2026-04-08 08:00', 4))
+    expect(attributedDay(morning)).toBe('2026-04-07')
+    const [, evening] = splitRainSinceYesterday(draft('2026-04-05 08:00', '2026-04-08 18:00', 4))
+    expect(attributedDay(evening)).toBe('2026-04-08')
   })
 
-  it('yesterday is relative to the day the reading ends, across a month boundary', () => {
+  it('works across a month boundary', () => {
     const [dry, wet] = splitRainSinceYesterday(draft('2026-04-28 08:00', '2026-05-01 08:00', 4))
-    expect(dry.end).toBe(at('2026-04-30 00:00'))
-    expect(wet.start).toBe(at('2026-04-30 00:00'))
+    expect(dry.end).toBe(at('2026-04-30 08:00'))
+    expect(wet.start).toBe(at('2026-04-30 08:00'))
   })
 
-  it('a reading ending exactly at midnight splits at the midnight 24 h earlier', () => {
-    const [dry, wet] = splitRainSinceYesterday(draft('2026-04-05 08:00', '2026-04-08 00:00', 4))
-    expect(dry.end).toBe(at('2026-04-07 00:00'))
-    expect(wet.end).toBe(at('2026-04-08 00:00'))
+  it('the measured part is 24 real hours, even across the spring-forward night', () => {
+    // Ends Sunday 29 March 20:00 (+02:00); 24 h earlier is Saturday 19:00 (+01:00), not 20:00.
+    const [, wet] = splitRainSinceYesterday(draft('2026-03-26 08:00', '2026-03-29 20:00', 4))
+    expect(Date.parse(wet.end) - Date.parse(wet.start)).toBe(24 * 3600 * 1000)
+    expect(wet.start).toBe('2026-03-28T19:00:00+01:00')
   })
 
-  it('yesterday 00:00 is local midnight, even across the spring-forward night', () => {
-    // Ends Monday 30 March; yesterday is Sunday 29 March, whose midnight is still +01:00.
-    const [dry, wet] = splitRainSinceYesterday(draft('2026-03-27 08:00', '2026-03-30 08:00', 4))
-    expect(dry.end).toBe('2026-03-29T00:00:00+01:00')
-    expect(wet.start).toBe('2026-03-29T00:00:00+01:00')
-    expect(Date.parse(wet.end) - Date.parse(wet.start)).toBe(31 * 3600 * 1000)
-  })
-
-  it('yesterday 00:00 is local midnight, even across the fall-back night', () => {
-    const [dry, wet] = splitRainSinceYesterday(draft('2026-10-23 08:00', '2026-10-26 08:00', 4))
-    expect(dry.end).toBe('2026-10-25T00:00:00+02:00')
-    expect(Date.parse(wet.end) - Date.parse(wet.start)).toBe(33 * 3600 * 1000)
-  })
-
-  it('no split is needed when the reading starts after yesterday 00:00', () => {
-    const d = draft('2026-04-07 06:00', '2026-04-08 20:00', 4)
-    expect(isMultiDay(d)).toBe(true)
-    expect(splitRainSinceYesterday(d)).toEqual([d])
-  })
-
-  it('no split is needed when the reading starts exactly at yesterday 00:00', () => {
-    const d = draft('2026-04-07 00:00', '2026-04-08 20:00', 4)
-    expect(splitRainSinceYesterday(d)).toEqual([d])
+  it('the measured part is 24 real hours, even across the fall-back night', () => {
+    // Ends Sunday 25 October 20:00 (+01:00); 24 h earlier is Saturday 21:00 (+02:00), not 20:00.
+    const [, wet] = splitRainSinceYesterday(draft('2026-10-22 08:00', '2026-10-25 20:00', 4))
+    expect(Date.parse(wet.end) - Date.parse(wet.start)).toBe(24 * 3600 * 1000)
+    expect(wet.start).toBe('2026-10-24T21:00:00+02:00')
   })
 
   it('a 0 mm multi-day reading is never split', () => {

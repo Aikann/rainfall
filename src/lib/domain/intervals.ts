@@ -3,7 +3,7 @@
  * emptied" replacement, multi-day readings and the "rain only since
  * yesterday" split. All functions are pure and return new objects.
  */
-import { addDays, dayKeyOf, HOUR_MS, startOfDayMs, toLocalIso, toMs } from './time'
+import { HOUR_MS, toLocalIso, toMs } from './time'
 import type { Interval, Reading, ReadingDraft } from './types'
 
 /** An interval strictly longer than this is multi-day (rule 4). */
@@ -158,26 +158,25 @@ export function needsRainSinceYesterdayQuestion(draft: ReadingDraft): boolean {
   return isMultiDay(draft) && draft.amountMm > 0
 }
 
+/** How far back "rain fell only since yesterday" reaches: the last 24 hours. */
+export const RAIN_SINCE_YESTERDAY_MS = 24 * HOUR_MS
+
 /**
- * Rule 4, answer "rain fell only since yesterday": splits a multi-day draft
- * at yesterday 00:00 — yesterday being the local calendar day before the
- * day of `end` — into a `declared-dry` 0 mm draft from `start` to yesterday
- * 00:00 and a `measured` draft from yesterday 00:00 to `end` holding the
- * amount, snow and comment.
+ * Rule 4, answer "rain fell only since yesterday" (i.e. within the last 24 h):
+ * splits a multi-day draft at `end` − 24 h into a `declared-dry` 0 mm draft
+ * from `start` to that instant and a `measured` draft from that instant to
+ * `end` holding the amount, snow and comment. The measured part is exactly
+ * 24 h long, so it is never multi-day and is attributed by the day rule
+ * (a reading at 8 am counts for the day before, one at 6 pm for the same day).
  *
  * Returns the draft unchanged (a single element) when no split applies: not
- * multi-day, 0 mm (all its days are dry anyway), or starting at or after
- * yesterday 00:00. Note that when `end` is after noon the measured part is
- * itself longer than 36 h and therefore still multi-day; only the earlier
- * days become known (dry).
+ * multi-day or 0 mm (all its days are dry anyway).
  */
 export function splitRainSinceYesterday(draft: ReadingDraft): ReadingDraft[] {
   if (!needsRainSinceYesterdayQuestion(draft)) return [draft]
-  const yesterdayMs = startOfDayMs(addDays(dayKeyOf(draft.end), -1))
-  if (toMs(draft.start) >= yesterdayMs) return [draft]
-  const yesterday = toLocalIso(yesterdayMs)
+  const split = toLocalIso(toMs(draft.end) - RAIN_SINCE_YESTERDAY_MS)
   return [
-    { start: draft.start, end: yesterday, amountMm: 0, kind: 'declared-dry', snow: false },
-    { ...draft, start: yesterday, kind: 'measured' },
+    { start: draft.start, end: split, amountMm: 0, kind: 'declared-dry', snow: false },
+    { ...draft, start: split, kind: 'measured' },
   ]
 }

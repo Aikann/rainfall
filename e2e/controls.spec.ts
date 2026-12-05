@@ -87,7 +87,10 @@ test('changes the text size of the whole app', async ({ page }) => {
   await expect.poll(() => fontSizeOf('Bonjour')).toBeCloseTo(1.8 * 24)
 
   await page.getByRole('link', { name: 'Réglages' }).click()
-  await page.locator('label', { hasText: /^Normal$/ }).click()
+  await page
+    .locator('label')
+    .filter({ has: page.getByRole('radio', { name: 'Normal', exact: true }) })
+    .click()
   await expect.poll(rootFontSize).toBe('17px')
   expect(await fontSizeOf('Réglages')).toBeLessThan(largeTitle)
 })

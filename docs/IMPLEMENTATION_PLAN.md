@@ -79,13 +79,10 @@ type Settings = {
    The replacement is a `measured` reading with the new entry's values (amount,
    snow, comment); if it is longer than 36 h it goes through rule 4.
 4. **Multi-day readings**: an interval longer than 36 h (strictly) is _multi-day_.
-   - If the user answers "rain fell only since yesterday": split into a
-     `declared-dry` reading of 0 mm from `start` to yesterday 00:00, and a
-     `measured` reading from yesterday 00:00 to `end` holding the amount.
-     "Yesterday" is the local day before the day of `end`. No split when
-     `start` is already at or after yesterday 00:00. When `end` is after noon
-     the measured part is itself longer than 36 h and stays multi-day (only
-     the earlier days become known dry).
+   - If the user answers "rain fell only in the last 24 hours" (UI: "depuis
+     hier à la même heure"): split at `end` − 24 h into a `declared-dry`
+     reading of 0 mm before, and a `measured` 24 h reading after, holding the
+     amount. The measured part is never multi-day; it is attributed by rule 5.
    - A 0 mm multi-day reading needs no question: all its days are dry.
 5. **Day attribution** (Météo-France convention): a non-multi-day reading
    belongs to the calendar day holding most of its interval (ties → the
