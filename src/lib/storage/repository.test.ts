@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it } from 'vitest'
 import { date, reading } from '../domain/test-fixtures'
-import { DEFAULT_SETTINGS, OverlapError, Repository } from './repository'
+import { DEFAULT_SETTINGS, DEMO_DB_NAME, OverlapError, Repository } from './repository'
 
 let dbCount = 0
 const opened: Repository[] = []
@@ -88,6 +88,22 @@ describe('outbox', () => {
     await repo.saveReadings([{ ...monday, amountMm: 3 }], date('2026-04-07 08:01'))
     await repo.acknowledgeOutbox(sent)
     expect(await repo.listOutbox()).toHaveLength(1)
+  })
+})
+
+describe('demo database', () => {
+  it('never queues anything for the backup', async () => {
+    const demo = await Repository.open(DEMO_DB_NAME)
+    try {
+      await demo.saveReadings([reading('2026-04-01 08:00', '2026-04-02 08:00', 2)])
+      await demo.updateSettings({ firstName: 'Démo' })
+      expect(demo.backedUp).toBe(false)
+      expect(await demo.listOutbox()).toEqual([])
+      expect(await demo.listReadings()).toHaveLength(1)
+    } finally {
+      demo.close()
+      indexedDB.deleteDatabase(DEMO_DB_NAME)
+    }
   })
 })
 

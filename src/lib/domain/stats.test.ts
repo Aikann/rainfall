@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   assignedMonth,
+  compareMonthToDate,
   compareMonthWithPreviousYear,
   compareYearToDate,
+  lastDayWithData,
   summarizeMonth,
   summarizeYear,
 } from './stats'
@@ -52,11 +54,11 @@ describe('rule 7 — month summary', () => {
     const s = summarizeMonth(dailyReadings('2026-04-01', [2.5, 0, 0.4, 1]), '2026-04', THRESHOLD)
     expect(s.totalMm).toBe(3.9)
     expect(s.days.slice(0, 5)).toEqual([
-      { day: '2026-04-01', status: 'rainy', amountMm: 2.5 },
-      { day: '2026-04-02', status: 'dry', amountMm: 0 },
-      { day: '2026-04-03', status: 'dry', amountMm: 0.4 },
-      { day: '2026-04-04', status: 'rainy', amountMm: 1 },
-      { day: '2026-04-05', status: 'unknown', amountMm: null },
+      { day: '2026-04-01', status: 'rainy', amountMm: 2.5, inMultiDay: false },
+      { day: '2026-04-02', status: 'dry', amountMm: 0, inMultiDay: false },
+      { day: '2026-04-03', status: 'dry', amountMm: 0.4, inMultiDay: false },
+      { day: '2026-04-04', status: 'rainy', amountMm: 1, inMultiDay: false },
+      { day: '2026-04-05', status: 'unknown', amountMm: null, inMultiDay: false },
     ])
     expect(s).toMatchObject({ rainyDays: 2, dryDays: 2, unknownDays: 26 })
   })
@@ -96,7 +98,12 @@ describe('rule 7 — month summary', () => {
     expect(s.multiDayReadings).toEqual([
       { readingId: multi.id, start: multi.start, end: multi.end, amountMm: 12 },
     ])
-    expect(s.days[10]).toEqual({ day: '2026-04-11', status: 'unknown', amountMm: null })
+    expect(s.days[10]).toEqual({
+      day: '2026-04-11',
+      status: 'unknown',
+      amountMm: null,
+      inMultiDay: true,
+    })
     expect(s.wettestDay).toEqual({ day: '2026-04-01', amountMm: 2 })
   })
 
@@ -230,6 +237,32 @@ describe('rule 8 — month view compares with the same month of the previous yea
   })
 })
 
+describe('rule 8 — the current month compares with the same days of the previous year', () => {
+  const readings = [
+    ...dailyReadings('2025-04-01', [5, 1, 0, 9]),
+    ...dailyReadings('2026-04-01', [2, 0, 3]),
+  ]
+
+  it('counts from the 1st to the date in both years, later days left out', () => {
+    expect(compareMonthToDate(readings, '2026-04-03', THRESHOLD)).toEqual({
+      current: { from: '2026-04-01', to: '2026-04-03', totalMm: 5, rainyDays: 2 },
+      previous: { from: '2025-04-01', to: '2025-04-03', totalMm: 6, rainyDays: 2 },
+      differenceMm: -1,
+    })
+  })
+
+  it('on the last day of the month it equals the whole-month comparison', () => {
+    expect(compareMonthToDate(readings, '2026-04-30', THRESHOLD)).toEqual(
+      compareMonthWithPreviousYear(readings, '2026-04', THRESHOLD),
+    )
+  })
+
+  it('29 February compares with 28 February of a non-leap year', () => {
+    const c = compareMonthToDate(dailyReadings('2027-02-28', [5]), '2028-02-29', THRESHOLD)
+    expect(c.previous).toMatchObject({ from: '2027-02-01', to: '2027-02-28', totalMm: 5 })
+  })
+})
+
 describe('rule 8 — year view compares with the previous year at the same date', () => {
   const readings = [
     ...dailyReadings('2025-01-10', [4]),
@@ -290,5 +323,18 @@ describe('rule 8 — year view compares with the previous year at the same date'
     const multi = reading('2025-12-28 08:00', '2026-01-02 08:00', 6)
     expect(compareYearToDate([multi], '2026-01-31', THRESHOLD).current.totalMm).toBeNull()
     expect(compareYearToDate([multi], '2026-01-31', THRESHOLD).previous.totalMm).toBeNull()
+  })
+})
+
+describe('rule 8 — comparisons run to the last day with data', () => {
+  it('stops at yesterday while today is still unknown', () => {
+    expect(lastDayWithData(dailyReadings('2026-04-01', [2]), '2026-04-03', THRESHOLD)).toBe(
+      '2026-04-02',
+    )
+  })
+
+  it('includes today once a reading is attributed to it', () => {
+    const today = [reading('2026-04-03 07:00', '2026-04-03 18:00', 4)]
+    expect(lastDayWithData(today, '2026-04-03', THRESHOLD)).toBe('2026-04-03')
   })
 })

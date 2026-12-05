@@ -15,6 +15,13 @@
   }
 
   let { displayMode, online }: Props = $props()
+
+  const THRESHOLD_OPTIONS = [
+    { value: '0.2', label: '0,2 mm' },
+    { value: '0.5', label: '0,5 mm' },
+    { value: '1', label: '1 mm' },
+    { value: '2', label: '2 mm' },
+  ] as const
 </script>
 
 <PageHeader title="Réglages" backHref={hrefs.home} />
@@ -42,9 +49,18 @@
 
 <section aria-labelledby="advanced-title">
   <h2 id="advanced-title">Avancé</h2>
+  <Card padding="compact">
+    <SegmentedControl
+      name="rainy-threshold"
+      label="Un jour compte comme « jour de pluie » à partir de"
+      options={THRESHOLD_OPTIONS}
+      value={String(app.settings.rainyDayThresholdMm)}
+      onchange={(mm) => updateSettings({ rainyDayThresholdMm: Number(mm) })}
+    />
+    <p class="muted threshold-note">1 mm est la convention de Météo-France.</p>
+  </Card>
   <Card padding="none">
-    <!-- Placeholders: these rows become editable in later steps. -->
-    <ListRow label="Seuil d’un jour de pluie" value="1 mm" />
+    <!-- Placeholders: these rows become available with the online backup (step 6). -->
     <ListRow label="Code de configuration">
       <Tag tone="neutral">Bientôt</Tag>
     </ListRow>
@@ -94,6 +110,10 @@
   .muted {
     font-size: var(--text-secondary);
     color: var(--color-text-muted);
+  }
+
+  .threshold-note {
+    margin-top: 8px;
   }
 
   .footer {

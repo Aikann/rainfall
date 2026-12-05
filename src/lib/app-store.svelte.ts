@@ -15,7 +15,7 @@ import {
   type Settings,
   toLocalIso,
 } from './domain'
-import { DEFAULT_SETTINGS, Repository, requestPersistentStorage } from './storage'
+import { DEFAULT_SETTINGS, DEMO_DB_NAME, Repository, requestPersistentStorage } from './storage'
 
 /** A confirmation, optionally with an "Annuler" action. */
 export type Notice = { text: string; undo?: () => Promise<void> }
@@ -28,6 +28,11 @@ type AppState = {
   settings: Settings
   /** Changes not yet backed up online. */
   pendingBackup: number
+  /**
+   * Demo mode (`?demo` in the address): fake readings in a separate local
+   * database, never backed up. Lets the history be tried without real data.
+   */
+  demo: boolean
   /** Set when local storage cannot be opened (e.g. private browsing). */
   storageError?: string
   /** Short confirmation shown at the bottom of the screen ("Relevé enregistré"). */
@@ -39,6 +44,7 @@ export const app = $state<AppState>({
   readings: [],
   settings: { ...DEFAULT_SETTINGS },
   pendingBackup: 0,
+  demo: false,
 })
 
 let repository: Repository | undefined
@@ -59,10 +65,26 @@ async function refresh(): Promise<void> {
   app.pendingBackup = outbox.length
 }
 
+/** Two days without a reading make the demo look abandoned: generate it again. */
+const DEMO_MAX_AGE_MS = 2 * 24 * 3600 * 1000
+
+async function seedDemo(repo: Repository): Promise<void> {
+  const readings = await repo.listReadings()
+  const lastEnd = Math.max(0, ...readings.map((r) => Date.parse(r.end)))
+  if (Date.now() - lastEnd < DEMO_MAX_AGE_MS) return
+  const { demoReadings } = await import('./demo-data')
+  await repo.replaceAll({
+    readings: demoReadings(new Date()),
+    settings: { ...(await repo.getSettings()), firstName: 'Démo' },
+  })
+}
+
 /** Opens local storage and loads everything. Call once at start-up. */
 export async function initApp(): Promise<void> {
   try {
-    repository = await Repository.open()
+    app.demo = new URLSearchParams(location.search).has('demo')
+    repository = await Repository.open(app.demo ? DEMO_DB_NAME : undefined)
+    if (app.demo) await seedDemo(repository)
     await refresh()
     void requestPersistentStorage()
   } catch (error) {
