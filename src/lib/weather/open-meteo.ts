@@ -38,7 +38,14 @@ export type WeatherClient = {
   recentAndForecast(place: Place, pastDays: number): Promise<DailyRain>
 }
 
-export function createWeatherClient(fetchFn: Fetch = (url) => fetch(url)): WeatherClient {
+export type ManyPlacesWeatherClient = {
+  /** Estimates of several places from `from` to `to` (past days), in one request, in order. */
+  historyOfPlaces(places: readonly Place[], from: DayKey, to: DayKey): Promise<DailyRain[]>
+}
+
+export function createWeatherClient(
+  fetchFn: Fetch = (url) => fetch(url),
+): WeatherClient & ManyPlacesWeatherClient {
   async function getJson(url: string): Promise<unknown> {
     let response: Response
     try {
@@ -78,6 +85,18 @@ export function createWeatherClient(fetchFn: Fetch = (url) => fetch(url)): Weath
           `${FORECAST}?${coordinates(place)}&past_days=${pastDays}&forecast_days=${FORECAST_DAYS}`,
         ),
       )
+    },
+    async historyOfPlaces(places, from, to) {
+      if (places.length === 0) return []
+      const latitudes = places.map((p) => p.latitude).join(',')
+      const longitudes = places.map((p) => p.longitude).join(',')
+      const json = await getJson(
+        `${HISTORICAL}?latitude=${latitudes}&longitude=${longitudes}&daily=precipitation_sum&timezone=${encodeURIComponent(TIMEZONE)}&start_date=${from}&end_date=${to}`,
+      )
+      // An array, one element per place; a single place gets a bare object.
+      const elements = Array.isArray(json) ? json : [json]
+      if (elements.length !== places.length) throw new WeatherError('server')
+      return elements.map((element) => parseDaily(element))
     },
   }
 }

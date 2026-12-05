@@ -67,4 +67,36 @@ describe('Open-Meteo client', () => {
     const broken = createWeatherClient(async () => new Response('', { status: 500 }))
     await expect(broken.searchPlaces('Brest')).rejects.toMatchObject({ kind: 'server' })
   })
+
+  it('asks for several places in one request, and reads one answer per place', async () => {
+    const urls: string[] = []
+    const answer = (mm: number) => ({
+      daily: { time: ['2026-12-03', '2026-12-04'], precipitation_sum: [mm, null] },
+    })
+    const client = createWeatherClient(async (url) => {
+      urls.push(url)
+      return new Response(JSON.stringify([answer(1.23), answer(0)]))
+    })
+    const brest = { name: 'Brest', latitude: 48.39, longitude: -4.49 }
+    const nice = { name: 'Nice', latitude: 43.71, longitude: 7.26 }
+    expect(await client.historyOfPlaces([brest, nice], '2026-12-03', '2026-12-04')).toEqual([
+      { '2026-12-03': 1.2 },
+      { '2026-12-03': 0 },
+    ])
+    expect(urls[0]).toContain('historical-forecast-api.open-meteo.com')
+    expect(urls[0]).toContain('latitude=48.39,43.71&longitude=-4.49,7.26')
+    expect(urls[0]).toContain('daily=precipitation_sum')
+    expect(urls[0]).toContain('timezone=Europe%2FParis')
+    expect(urls[0]).toContain('start_date=2026-12-03&end_date=2026-12-04')
+
+    // A single place gets a bare object; a short answer is an error.
+    const single = createWeatherClient(async () => new Response(JSON.stringify(answer(2))))
+    expect(await single.historyOfPlaces([brest], '2026-12-03', '2026-12-04')).toEqual([
+      { '2026-12-03': 2 },
+    ])
+    await expect(
+      single.historyOfPlaces([brest, nice], '2026-12-03', '2026-12-04'),
+    ).rejects.toMatchObject({ kind: 'server' })
+    expect(await single.historyOfPlaces([], '2026-12-03', '2026-12-04')).toEqual([])
+  })
 })
