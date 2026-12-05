@@ -35,6 +35,40 @@
     value = stepAmount(value, delta, min, max)
   }
 
+  // Holding − or + repeats the step, faster after a while; a plain tap
+  // still goes through `onclick` (keyboard and VoiceOver included).
+  let holdTimer: ReturnType<typeof setTimeout> | undefined
+  let repeated = false
+
+  function startHold(delta: number) {
+    stopHold()
+    repeated = false
+    let delay = 400
+    const tick = () => {
+      repeated = true
+      change(delta)
+      delay = Math.max(60, delay * 0.8)
+      holdTimer = setTimeout(tick, delay)
+    }
+    holdTimer = setTimeout(tick, delay)
+  }
+
+  function stopHold() {
+    clearTimeout(holdTimer)
+    holdTimer = undefined
+  }
+
+  function tap(delta: number) {
+    // The click that ends a hold must not add one more step.
+    if (repeated) {
+      repeated = false
+      return
+    }
+    change(delta)
+  }
+
+  $effect(() => stopHold)
+
   function onfocus(event: FocusEvent) {
     draft = formatAmount(value)
     editing = true
@@ -63,10 +97,15 @@
   <div class="row">
     <button
       type="button"
-      class="round minus"
+      class="pressable round minus"
       aria-label="Moins {stepLabel} {unit}"
       disabled={value <= min}
-      onclick={() => change(-step)}
+      onclick={() => tap(-step)}
+      onpointerdown={() => startHold(-step)}
+      onpointerup={stopHold}
+      onpointerleave={stopHold}
+      onpointercancel={stopHold}
+      oncontextmenu={(event) => event.preventDefault()}
     >
       <Icon name="minus" size={1.6} strokeWidth={3} />
     </button>
@@ -90,10 +129,15 @@
     </div>
     <button
       type="button"
-      class="round plus"
+      class="pressable round plus"
       aria-label="Plus {stepLabel} {unit}"
       disabled={value >= max}
-      onclick={() => change(step)}
+      onclick={() => tap(step)}
+      onpointerdown={() => startHold(step)}
+      onpointerup={stopHold}
+      onpointerleave={stopHold}
+      onpointercancel={stopHold}
+      oncontextmenu={(event) => event.preventDefault()}
     >
       <Icon name="plus" size={1.6} strokeWidth={3} />
     </button>
@@ -143,14 +187,30 @@
   }
 
   .plus {
-    background: var(--color-primary);
+    background: var(--gradient-primary);
     color: var(--color-on-primary);
-    border: 2px solid var(--color-primary);
+    border: none;
+    box-shadow: var(--shadow-primary);
+  }
+
+  .round {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .round:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+
+  .minus:active:not(:disabled) {
+    background: var(--color-primary-tint);
   }
 
   .round:disabled {
     cursor: default;
     opacity: 0.4;
+    box-shadow: none;
   }
 
   .value {

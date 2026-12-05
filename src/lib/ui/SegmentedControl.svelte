@@ -35,7 +35,7 @@
   <legend class:visually-hidden={hideLabel}>{label}</legend>
   <div class="options">
     {#each options as option (option.value)}
-      <label class="option" class:selected={option.value === value}>
+      <label class="option pressable" class:selected={option.value === value}>
         <input
           class="visually-hidden"
           type="radio"
@@ -105,21 +105,22 @@
 
   .solid .option.selected {
     border-color: var(--color-primary);
-    background: var(--color-primary);
+    background: var(--gradient-primary);
     color: var(--color-on-primary);
+    box-shadow: var(--shadow-primary-pressed);
   }
 
   /* Track: Mois / Année. */
   .track .options {
     gap: 0;
     padding: 4px;
-    border-radius: 16px;
+    border-radius: 18px;
     background: var(--color-track);
   }
 
   .track .option {
     min-height: var(--size-segment);
-    border-radius: 12px;
+    border-radius: 14px;
     font-size: var(--text-base);
     color: var(--color-text-muted);
   }
@@ -128,6 +129,18 @@
     background: var(--color-surface);
     color: var(--color-text);
     font-weight: 700;
-    box-shadow: var(--shadow-card);
+    box-shadow:
+      0 1px 2px rgba(15, 27, 45, 0.08),
+      0 3px 8px rgba(15, 27, 45, 0.08);
+  }
+
+  @media (hover: hover) {
+    .track .option:not(.selected):hover {
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    .solid .option:not(.selected):hover {
+      background: var(--color-surface-pressed);
+    }
   }
 </style>

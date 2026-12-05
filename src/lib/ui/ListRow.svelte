@@ -72,11 +72,19 @@
   button.list-row {
     cursor: pointer;
     touch-action: manipulation;
+    transition: background-color var(--duration-press) var(--ease-out);
   }
 
   a.list-row:active,
   button.list-row:active {
-    background: var(--color-bg);
+    background: var(--color-surface-pressed);
+  }
+
+  @media (hover: hover) {
+    a.list-row:hover,
+    button.list-row:hover {
+      background: var(--color-surface-pressed);
+    }
   }
 
   .list-row:focus-visible {

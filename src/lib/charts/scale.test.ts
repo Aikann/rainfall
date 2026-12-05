@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { barPercent, niceMax } from './scale'
+import { barPercent, niceScale } from './scale'
 
 describe('chart scale', () => {
-  it('rounds the top of the axis up to a nice value', () => {
-    expect(niceMax(3)).toBe(5)
-    expect(niceMax(18.5)).toBe(20)
-    expect(niceMax(21)).toBe(25)
-    expect(niceMax(112)).toBe(200)
-    expect(niceMax(0)).toBe(5)
+  it('draws 2 or 3 guide lines at round values, the top one above the highest bar', () => {
+    expect(niceScale(18.5)).toEqual({ top: 20, ticks: [10, 20] })
+    expect(niceScale(21)).toEqual({ top: 30, ticks: [10, 20, 30] })
+    expect(niceScale(3)).toEqual({ top: 6, ticks: [2, 4, 6] })
+    expect(niceScale(0)).toEqual({ top: 6, ticks: [2, 4, 6] })
+    expect(niceScale(112)).toEqual({ top: 150, ticks: [50, 100, 150] })
+    expect(niceScale(9.5)).toEqual({ top: 10, ticks: [5, 10] })
+    expect(niceScale(40)).toEqual({ top: 40, ticks: [20, 40] })
   })
 
   it('turns values into bar heights', () => {

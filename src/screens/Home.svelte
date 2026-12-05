@@ -17,6 +17,7 @@
   import BackupStatus from '../lib/backup/BackupStatus.svelte'
   import BigButton from '../lib/ui/BigButton.svelte'
   import Card from '../lib/ui/Card.svelte'
+  import Icon from '../lib/ui/Icon.svelte'
   import IconButton from '../lib/ui/IconButton.svelte'
 
   /** A second tap within this delay is ignored (it would record an empty interval). */
@@ -83,8 +84,11 @@
   <p class="date" data-testid="today">{today}</p>
 </div>
 
-<Card as="section" labelledby="last-reading-title">
-  <h2 id="last-reading-title" class="card-label">Dernier relevé</h2>
+<Card href={last ? hrefs.readings : undefined} as="section" labelledby="last-reading-title">
+  <div class="card-head">
+    <span class="badge"><Icon name="drop" size={1} strokeWidth={2.5} /></span>
+    <h2 id="last-reading-title" class="card-label">Dernier relevé</h2>
+  </div>
   {#if last}
     <p class="figure" data-testid="last-amount">
       {formatAmount(last.amountMm)}<span class="unit">mm</span>
@@ -114,7 +118,7 @@
 {/if}
 
 {#if hasReadings}
-  <Card as="section" labelledby="month-title">
+  <Card href={hrefs.historyMonth} as="section" labelledby="month-title">
     <h2 id="month-title" class="visually-hidden">Ce mois-ci</h2>
     <div class="month">
       <div>
@@ -123,6 +127,7 @@
           {month.totalMm === null ? '—' : `${formatAmount(month.totalMm)} mm`}
         </p>
       </div>
+      <span class="divider" aria-hidden="true"></span>
       <div>
         <p class="card-label">Jours de pluie</p>
         <p class="stat" data-testid="month-rainy-days">{month.rainyDays}</p>
@@ -189,7 +194,26 @@
     color: var(--color-text-muted);
   }
 
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .badge {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 12px;
+    background: var(--color-primary-tint);
+    color: var(--color-primary);
+  }
+
   .figure {
+    letter-spacing: -0.02em;
     font-size: var(--text-figure);
     font-weight: 700;
     line-height: 1.05;
@@ -212,8 +236,14 @@
 
   .month {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: 16px;
+  }
+
+  .divider {
+    width: 1px;
+    margin: 4px 0;
+    background: var(--color-border);
   }
 
   .stat {

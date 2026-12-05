@@ -53,7 +53,7 @@ test.describe('with demo data', () => {
   test('a past month is compared as a whole; a holiday shows as one reading', async ({ page }) => {
     await page.goto('/?demo#/history/month/2026-08')
     await expect(page.getByRole('heading', { level: 1, name: 'Août 2026' })).toBeVisible()
-    await expect(page.getByText(/août 2025$/)).toBeVisible()
+    await expect(page.getByTestId('comparison')).toHaveText(/août 2025$/)
     await expect(page.getByRole('heading', { name: 'Relevés sur plusieurs jours' })).toBeVisible()
     await expect(page.getByText('Relevé sur plusieurs jours', { exact: true })).toBeVisible()
   })

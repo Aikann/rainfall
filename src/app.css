@@ -18,6 +18,7 @@
   --color-comparison: #c4620f; /* previous year, bars: 4.1:1 on white */
   --color-comparison-text: #b4500a; /* previous year, text */
   --color-success: #1e6b3a;
+  --color-success-tint: #e3f1e8;
   --color-warning: #b4500a;
   --color-warning-tint: #fff1e0;
   --color-border: #c9d4e3;
@@ -48,11 +49,27 @@
   --size-stepper: 3.2rem; /* 64px stepper button */
 
   /* Shapes */
-  --radius-card: 20px;
-  --radius-button: 20px;
+  --radius-card: 24px;
+  --radius-button: 22px;
   --radius-control: 14px;
   --radius-tag: 8px;
-  --shadow-card: 0 1px 3px rgba(15, 27, 45, 0.12);
+  /* Soft two-layer shadows: a tight contact shadow and a wide, faint one. */
+  --shadow-card: 0 1px 2px rgba(15, 27, 45, 0.06), 0 8px 24px rgba(15, 27, 45, 0.08);
+  --shadow-card-pressed: 0 1px 2px rgba(15, 27, 45, 0.06), 0 2px 8px rgba(15, 27, 45, 0.06);
+  --shadow-raised: 0 1px 2px rgba(15, 27, 45, 0.06), 0 4px 12px rgba(15, 27, 45, 0.08);
+  --shadow-raised-hover: 0 2px 4px rgba(15, 27, 45, 0.08), 0 8px 18px rgba(15, 27, 45, 0.12);
+  --shadow-primary: 0 8px 20px rgba(11, 79, 168, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --shadow-primary-pressed: 0 2px 6px rgba(11, 79, 168, 0.35);
+  --gradient-primary: linear-gradient(180deg, #1a62c2 0%, #0b4fa8 100%);
+  --gradient-primary-pressed: linear-gradient(180deg, #0f55b0 0%, #08418c 100%);
+  --gradient-bar: linear-gradient(180deg, #2d72d2, #0b4fa8);
+  --color-surface-pressed: #f3f7fd;
+
+  /* Motion: short, never blocking; off with "reduce motion" (see below). */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-press: 120ms;
+  --duration-enter: 240ms;
+  --scale-pressed: 0.97;
   --focus-ring: 0 0 0 3px var(--color-bg), 0 0 0 6px var(--color-primary);
 
   /* Layout */
@@ -87,6 +104,8 @@
 body {
   margin: 0;
   min-height: 100dvh;
+  /* A light blue glow at the top of every screen. */
+  background: linear-gradient(180deg, #e4edf9 0, var(--color-bg) 320px) no-repeat;
   /* The bottom inset is handled by the tab bar or the page itself. */
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   -webkit-tap-highlight-color: transparent;
@@ -132,5 +151,33 @@ a {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * Press feedback: tappable surfaces sink slightly under the finger.
+ * Components add the class; hover effects only for real pointers (mouse).
+ */
+.pressable {
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    box-shadow var(--duration-press) var(--ease-out),
+    background-color var(--duration-press) var(--ease-out),
+    filter var(--duration-press) var(--ease-out);
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(var(--scale-pressed));
+}
+
+/* Respect the iPhone setting "Réduire les animations". */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
 }

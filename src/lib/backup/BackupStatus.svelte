@@ -68,11 +68,29 @@
   }
 
   .compact {
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px 6px 10px;
+    border-radius: 999px;
     font-size: var(--text-secondary);
-    color: var(--color-text-muted);
+    background: var(--color-track);
+    color: var(--color-text);
   }
 
-  .compact .title {
-    font-weight: 400;
+  .compact .icon {
+    padding-top: 0;
+  }
+
+  .compact.ok {
+    background: var(--color-success-tint);
+    color: var(--color-success);
+  }
+
+  .compact.ok .icon {
+    color: inherit;
+  }
+
+  .compact.error {
+    background: var(--color-warning-tint);
   }
 </style>

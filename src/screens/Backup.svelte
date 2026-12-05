@@ -46,6 +46,8 @@
         : result.restored > 0
           ? `Sauvegarde configurée, ${plural(result.restored, '1 relevé récupéré', 'relevés récupérés')}`
           : 'Sauvegarde configurée',
+      undefined,
+      true,
     )
   }
 
@@ -69,6 +71,8 @@
       result.restored > 0
         ? plural(result.restored, '1 relevé récupéré', 'relevés récupérés')
         : 'Rien à récupérer : ce téléphone a déjà tous les relevés',
+      undefined,
+      result.restored > 0,
     )
   }
 </script>

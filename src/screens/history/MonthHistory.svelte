@@ -16,7 +16,9 @@
     type MonthKey,
   } from '../../lib/domain'
   import { formatAmount } from '../../lib/format'
-  import { comparisonSentence } from '../../lib/history-text'
+  import { comparisonText } from '../../lib/history-text'
+  import ComparisonChip from './ComparisonChip.svelte'
+  import CountUp from '../../lib/ui/CountUp.svelte'
   import Card from '../../lib/ui/Card.svelte'
   import StatTile from './StatTile.svelte'
 
@@ -40,10 +42,7 @@
   )
   let sentence = $derived(
     comparison &&
-      comparisonSentence(
-        comparison,
-        `${monthName} ${year - 1}${isCurrent ? ' à la même date' : ''}`,
-      ),
+      comparisonText(comparison, `${monthName} ${year - 1}${isCurrent ? ' à la même date' : ''}`),
   )
 
   const dayLabel = (day: string) => {
@@ -75,7 +74,7 @@
   let multiDays = $derived(values.filter((v) => v === 'multi-day').length)
 
   let legend = $derived<LegendItem[]>([
-    { label: 'Pluie du jour', kind: 'bar', color: 'var(--color-primary)' },
+    { label: 'Pluie du jour', kind: 'bar', color: 'var(--gradient-bar)' },
     ...(multiDays > 0 ? [{ label: 'Relevé sur plusieurs jours', kind: 'multi-day' as const }] : []),
     ...(missingDays > 0 ? [{ label: 'Pas de relevé', kind: 'unknown' as const }] : []),
   ])
@@ -91,16 +90,16 @@
     </p>
   {:else}
     <p class="figure" data-testid="month-total">
-      {formatAmount(summary.totalMm)}<span class="unit">mm</span>
+      <CountUp value={summary.totalMm} /><span class="unit">mm</span>
     </p>
-    {#if sentence}<p class="comparison">{sentence}</p>{/if}
+    {#if sentence}<ComparisonChip comparison={sentence} />{/if}
   {/if}
 </section>
 
 <Card padding="compact">
   <BarChart
     title={`Pluie par jour, ${monthName} ${year}`}
-    series={[{ name: 'Pluie', color: 'var(--color-primary)' }]}
+    series={[{ name: 'Pluie', color: 'var(--gradient-bar)' }]}
     {groups}
   />
   <ChartLegend items={legend} />
@@ -156,11 +155,6 @@
   .unit {
     font-size: 0.45em;
     margin-left: 0.15em;
-  }
-
-  .comparison {
-    font-size: var(--text-base);
-    color: var(--color-text-muted);
   }
 
   .none {

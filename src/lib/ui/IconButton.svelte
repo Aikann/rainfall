@@ -16,11 +16,11 @@
 </script>
 
 {#if href && !disabled}
-  <a class="icon-button" {href} aria-label={label} {onclick}>
+  <a class="pressable icon-button" {href} aria-label={label} {onclick}>
     <Icon name={icon} size={1.3} strokeWidth={2} />
   </a>
 {:else}
-  <button class="icon-button" type="button" aria-label={label} {disabled} {onclick}>
+  <button class="pressable icon-button" type="button" aria-label={label} {disabled} {onclick}>
     <Icon name={icon} size={1.3} strokeWidth={2} />
   </button>
 {/if}
@@ -33,8 +33,9 @@
     min-width: var(--touch-min);
     min-height: var(--touch-min);
     border-radius: 50%;
-    border: 2px solid var(--color-border);
+    border: none;
     background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
     color: var(--color-text);
     display: flex;
     align-items: center;
@@ -51,5 +52,12 @@
   .icon-button:disabled {
     cursor: default;
     opacity: 0.4;
+    box-shadow: none;
+  }
+
+  @media (hover: hover) {
+    .icon-button:hover:not(:disabled) {
+      box-shadow: var(--shadow-raised-hover);
+    }
   }
 </style>

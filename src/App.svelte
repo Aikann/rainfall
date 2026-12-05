@@ -44,8 +44,19 @@
   })
 
   async function onhashchange() {
+    const previous = route.name
     route = parseRoute(location.hash)
     await tick()
+    // A short fade and rise when the screen changes (not between months).
+    if (route.name !== previous && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      main.animate?.(
+        [
+          { opacity: 0, transform: 'translateY(8px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+      )
+    }
     // A new screen starts at the top, and screen readers announce its title.
     window.scrollTo(0, 0)
     main.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })

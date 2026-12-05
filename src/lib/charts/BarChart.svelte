@@ -23,7 +23,7 @@
 
 <script lang="ts">
   import { formatAmount } from '../format'
-  import { barPercent, niceMax } from './scale'
+  import { barPercent, niceScale } from './scale'
 
   type Props = {
     /** Accessible summary of the chart (table caption). */
@@ -36,11 +36,12 @@
 
   let { title, series, groups, height = '11rem' }: Props = $props()
 
-  let top = $derived(
-    niceMax(
+  let scale = $derived(
+    niceScale(
       Math.max(0, ...groups.flatMap((g) => g.values.map((v) => (typeof v === 'number' ? v : 0)))),
     ),
   )
+  let top = $derived(scale.top)
 
   const SPOKEN: Record<Exclude<ChartValue, number>, string> = {
     unknown: 'pas de relevé',
@@ -52,28 +53,36 @@
 
 <figure class="chart">
   <div class="plot" style:height aria-hidden="true">
-    <span class="axis-top">{formatAmount(top)} mm</span>
-    <div class="bars">
-      {#each groups as group, i (i)}
-        <div class="group">
-          {#each group.values as value, s (s)}
-            {#if typeof value === 'number'}
-              {#if value > 0}
-                <span
-                  class="bar"
-                  style:height="{barPercent(value, top)}%"
-                  style:background={series[s].color}
-                ></span>
+    <span class="unit">mm</span>
+    {#each scale.ticks as tick (tick)}
+      <div class="guide" style:bottom="{barPercent(tick, top)}%">
+        <span class="tick">{formatAmount(tick)}</span>
+      </div>
+    {/each}
+    <!-- Re-keyed per chart so the bars grow again when the period changes. -->
+    {#key title}
+      <div class="bars">
+        {#each groups as group, i (i)}
+          <div class="group" style:--i={i}>
+            {#each group.values as value, s (s)}
+              {#if typeof value === 'number'}
+                {#if value > 0}
+                  <span
+                    class="bar"
+                    style:height="{barPercent(value, top)}%"
+                    style:background={series[s].color}
+                  ></span>
+                {:else}
+                  <span class="bar none"></span>
+                {/if}
               {:else}
-                <span class="bar none"></span>
+                <span class="bar {value}"></span>
               {/if}
-            {:else}
-              <span class="bar {value}"></span>
-            {/if}
-          {/each}
-        </div>
-      {/each}
-    </div>
+            {/each}
+          </div>
+        {/each}
+      </div>
+    {/key}
   </div>
   <div class="labels" aria-hidden="true">
     {#each groups as group, i (i)}<span>{group.label}</span>{/each}
@@ -104,33 +113,47 @@
 <style>
   .chart {
     margin: 0;
+    /* Room on the left for the guide values. */
+    --gutter: 2.1rem;
   }
 
   .plot {
     position: relative;
-    padding-top: 1.4rem;
+    margin-top: 1.4rem;
+    margin-left: var(--gutter);
     border-bottom: 2px solid var(--color-border-strong);
   }
 
-  /* Dashed line at the top of the scale. */
-  .plot::before {
-    content: '';
+  .unit {
     position: absolute;
-    left: 0;
-    right: 0;
-    top: 1.4rem;
-    border-top: 1px dashed var(--color-border-strong);
-  }
-
-  .axis-top {
-    position: absolute;
-    top: 0;
-    left: 0;
+    bottom: 100%;
+    right: 100%;
+    padding: 0 6px 4px 0;
     font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
+  .guide {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 1px dashed var(--color-border);
+  }
+
+  .tick {
+    position: absolute;
+    right: 100%;
+    top: 0;
+    transform: translateY(-50%);
+    padding-right: 6px;
+    font-size: var(--text-small);
+    line-height: 1;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
+
   .bars {
+    position: relative;
     height: 100%;
     display: flex;
     align-items: flex-end;
@@ -149,7 +172,16 @@
   .bar {
     flex: 1;
     min-height: 4px;
-    border-radius: 3px 3px 0 0;
+    border-radius: 4px 4px 1px 1px;
+    transform-origin: bottom;
+    animation: grow var(--duration-enter) var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 6ms);
+  }
+
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
   }
 
   .bar.none,
@@ -169,14 +201,21 @@
 
   .bar.multi-day {
     height: 8px;
-    border-radius: 0;
+    border-radius: 2px;
     background: var(--color-multi-day);
+  }
+
+  @media (hover: hover) {
+    .bar:hover {
+      filter: brightness(1.15);
+    }
   }
 
   .labels {
     display: flex;
     gap: 2px;
     padding-top: 4px;
+    margin-left: var(--gutter);
   }
 
   .labels span {

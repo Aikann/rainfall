@@ -43,8 +43,8 @@ export type BackupState = {
   missingLocally: number
 }
 
-/** A confirmation, optionally with an "Annuler" action. */
-export type Notice = { text: string; undo?: () => Promise<void> }
+/** A confirmation, optionally with an "Annuler" action; `success` shows a check mark. */
+export type Notice = { text: string; undo?: () => Promise<void>; success?: boolean }
 
 type AppState = {
   /** False until local data is loaded: screens wait for it. */
@@ -174,8 +174,12 @@ function newReadingId(): string {
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
 /** Shows a short confirmation for a few seconds (longer when it can be undone). */
-export function notify(text: string, undo?: () => Promise<void>): void {
-  app.notice = { text, undo }
+export function notify(
+  text: string,
+  undo?: () => Promise<void>,
+  success: boolean = undo !== undefined,
+): void {
+  app.notice = { text, undo, success }
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => (app.notice = undefined), undo ? 8000 : 4000)
 }
