@@ -29,7 +29,7 @@
 </script>
 
 <Card href={hrefs.place(place)} padding="compact">
-  <div class="head" class:favorite={!home}>
+  <div class="head">
     {#if home}
       <span class="badge"><Icon name="home" size={1} strokeWidth={2.4} /></span>
     {/if}
@@ -37,6 +37,9 @@
       <h2 class="name">{home ? 'Chez vous' : placeName(place)}</h2>
       {#if subtitle}<p class="region">{subtitle}</p>{/if}
     </div>
+    {#if !home}
+      <span class="star"><Icon name="star" size={1.3} strokeWidth={1.6} fill="#e8a317" /></span>
+    {/if}
   </div>
 
   {#if request.status === 'loading'}
@@ -112,9 +115,9 @@
     color: var(--color-text-muted);
   }
 
-  /* Room for the « Retirer des favoris » star the list puts in the corner. */
-  .head.favorite {
-    padding-right: calc(var(--size-icon-button) + 8px);
+  .star {
+    flex: none;
+    color: #9a6a08;
   }
 
   .week {

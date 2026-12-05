@@ -168,23 +168,6 @@ test('a town opens on its forecast and can leave the favourites', async ({ page 
   await expect(page.getByText('Aucune ville favorite')).toBeVisible()
 })
 
-test('a town leaves the favourites straight from the list, and can come back', async ({ page }) => {
-  await fakeOpenMeteo(page)
-  await openApp(page, '/#/elsewhere/add')
-  await page.getByLabel('Nom de la ville').fill('Brest')
-  await page.getByRole('button', { name: 'Ajouter Brest aux favoris' }).click()
-  await expect(page.getByText('Ville ajoutée aux favoris : Brest')).toBeVisible()
-
-  await page.goto('/#/elsewhere')
-  await page.getByRole('button', { name: 'Retirer Brest des favoris' }).click()
-  await expect(page.getByText('Ville retirée des favoris : Brest')).toBeVisible()
-  await expect(page.getByText('Aucune ville favorite')).toBeVisible()
-
-  await page.getByRole('button', { name: 'Annuler' }).click()
-  await expect(page.getByRole('link', { name: /Brest/ })).toBeVisible()
-  await expect(page.getByText('Aucune ville favorite')).toHaveCount(0)
-})
-
 test('says so in plain French when Open-Meteo cannot be reached', async ({ page }) => {
   const server = await fakeOpenMeteo(page)
   server.offline = true

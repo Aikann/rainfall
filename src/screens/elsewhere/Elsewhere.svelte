@@ -1,9 +1,9 @@
 <!-- « Ailleurs »: Open-Meteo estimates of the home town and the favourite towns. -->
 <script lang="ts">
-  import { app, notify, updateSettings } from '../../lib/app-store.svelte'
+  import { app } from '../../lib/app-store.svelte'
   import { clock } from '../../lib/clock.svelte'
-  import { dayKeyOf, placeKey, samePlace, uniquePlaces, type Place } from '../../lib/domain'
-  import { cardRange, placeName } from '../../lib/elsewhere'
+  import { dayKeyOf, placeKey, uniquePlaces } from '../../lib/domain'
+  import { cardRange } from '../../lib/elsewhere'
   import { describeWeatherError } from '../../lib/messages'
   import { hrefs } from '../../lib/router'
   import BigButton from '../../lib/ui/BigButton.svelte'
@@ -12,7 +12,6 @@
   import { placeRain } from '../../lib/weather/rain.svelte'
   import EstimatesFootnote from './EstimatesFootnote.svelte'
   import PlaceCard from './PlaceCard.svelte'
-  import StarButton from './StarButton.svelte'
 
   let today = $derived(dayKeyOf(clock.now))
   let range = $derived(cardRange(today))
@@ -24,15 +23,6 @@
   let favoriteRain = $derived(favorites.map((place) => placeRain(place, range.from, range.to)))
   // One message for the whole screen rather than one per card.
   let failure = $derived([homeRain, ...favoriteRain].find((r) => r?.error)?.error)
-
-  /** Removes a town straight from the list, with « Annuler » in the confirmation. */
-  async function remove(place: Place) {
-    const before = app.settings.favoritePlaces ?? []
-    await updateSettings({ favoritePlaces: before.filter((f) => !samePlace(f, place)) })
-    notify(`Ville retirée des favoris : ${placeName(place)}`, () =>
-      updateSettings({ favoritePlaces: before }),
-    )
-  }
 </script>
 
 <header class="top">
@@ -65,18 +55,7 @@
 {/if}
 
 {#each favorites as place, i (placeKey(place))}
-  <div class="favorite">
-    <PlaceCard {place} request={favoriteRain[i]} {today} />
-    <!-- Beside the card's link, not inside it: a button cannot sit in a link. -->
-    <div class="remove">
-      <StarButton
-        pressed
-        addLabel={`Ajouter ${placeName(place)} aux favoris`}
-        removeLabel={`Retirer ${placeName(place)} des favoris`}
-        onclick={() => remove(place)}
-      />
-    </div>
-  </div>
+  <PlaceCard {place} request={favoriteRain[i]} {today} />
 {:else}
   <Card as="section" labelledby="no-favorites-title">
     <h2 id="no-favorites-title" class="name">Aucune ville favorite</h2>
@@ -93,16 +72,6 @@
 <EstimatesFootnote />
 
 <style>
-  .favorite {
-    position: relative;
-  }
-
-  .remove {
-    position: absolute;
-    top: 10px;
-    right: 12px;
-  }
-
   p {
     margin: 0;
   }
