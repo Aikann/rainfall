@@ -57,7 +57,9 @@
   /** Switching view keeps the year looked at: November 2024 → 2024 → November 2024. */
   function show(nextView: HistoryView) {
     let nextPeriod: string | undefined
-    if (nextView === 'year') nextPeriod = selected.slice(0, 4)
+    if (nextView === 'year' && selected.slice(0, 4) !== currentYear) {
+      nextPeriod = selected.slice(0, 4)
+    }
     else if (view === 'year' && selected !== currentYear) nextPeriod = `${selected}-12`
     location.hash = routeHref({ name: 'history', view: nextView, period: nextPeriod })
   }
