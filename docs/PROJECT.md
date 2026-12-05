@@ -1,0 +1,92 @@
+# Rainfall — project brief
+
+> Living document. Status: **scoping phase** (no implementation yet).
+
+## Goal
+
+A small Progressive Web App (PWA) to record **daily rainfall readings** from a
+rain gauge and explore the history of those readings through clear, pleasant
+charts.
+
+## Users
+
+- One primary user, recording readings daily from an **iPhone**.
+- Single user, single iPhone, single location, single rain gauge (may evolve).
+- The app must be obvious to use, with daily entry taking a few seconds.
+- **Accessibility first**: large text, high contrast, large tap targets; key
+  figures readable at a glance without zooming.
+- UI language: **French** (repository stays in English).
+
+## Constraints
+
+- **Nothing to install**: distributed as a PWA ("Add to Home Screen" from
+  Safari on iOS).
+- **Static hosting**: GitHub Pages, no backend server of our own.
+- **Public repository**: no secrets, personal data or private URLs may be
+  committed. Anything private is configured on the device at setup time.
+- Everything in the repository (code, docs, commits) is written in **English**.
+
+## Data
+
+- Readings are stored **locally on the device** (works offline).
+- Readings are also **backed up online** so that they are never lost, even if
+  the local data disappears (phone change, iOS storage eviction, app removed).
+- Candidate for online storage: a **Google Sheet** owned by the family, which
+  also gives a human-readable copy of the data.
+
+## Features (high level)
+
+1. Enter today's reading (and correct past ones).
+2. Browse the history: charts and summaries (design to be defined).
+3. Sync with the online store; restore everything from it on a fresh device.
+4. Reference rainfall data from an external source, to compare the user's
+   readings with it and to look at rainfall elsewhere (under evaluation).
+
+## External rainfall data (under evaluation)
+
+Candidate: [Open-Meteo](https://open-meteo.com/) — free, no API key, CORS
+enabled (callable directly from the PWA), daily `precipitation_sum` and
+`snowfall_sum` for any coordinates. Archive API (reanalysis, a few days of
+delay) for history, forecast API with `past_days` for recent days. Values are
+model estimates on a grid, not station measurements: comparisons are
+indicative. The location is set on the device, never committed.
+
+## Open questions
+
+Tracked in the scoping discussion; decisions are recorded below as they are made.
+
+## Decisions
+
+- **One location, one gauge.** No multi-site support for now.
+- **No reading ≠ 0 mm.** Periods without a reading are unknown, never zero.
+- **Readings cover a time interval**, not a calendar day. Intervals may never
+  overlap. A reading measures the rain collected since the gauge was last
+  emptied:
+  - Default interval: from the end of the previous reading to now (no gaps, no
+    overlaps, no input needed). Bounds can be edited manually; with no previous
+    reading the start date is asked.
+  - On entry the app asks whether the gauge was emptied since the last reading.
+    *No* → the new reading replaces the previous one (interval extended).
+    *Yes* → a new interval follows the previous one.
+- **Day attribution (Météo-France convention)**: a reading is attributed to the
+  calendar day holding most of its interval (a reading at 8 am counts for the
+  day before). Intervals spanning several days count in monthly/yearly totals
+  but not in daily values; days only covered by them are neither rainy nor dry.
+- **Multi-day readings**: when a reading covers more than ~1.5 days, the app
+  asks once: "Did the rain fall only since yesterday?" *Yes* → previous days
+  are stored as dry (0 mm, flagged as *declared dry*) and the amount is
+  attributed by the day rule. *No / don't know* → kept as one multi-day
+  reading. A 0 mm multi-day reading makes all its days dry without asking.
+- **"No rain" shortcut**: a one-tap button on the home screen records 0 mm.
+- **Snow**: stored as water equivalent (mm) plus a "snow" flag; snow depth (cm)
+  is optional. Entry must stay simple: the extra fields stay out of the way.
+- **Rainy day threshold**: ≥ 1 mm by default, configurable in a secondary
+  settings screen.
+- **Precision**: amounts entered with one decimal (gauge graduation unknown).
+- **Later**: daily reminder notifications.
+- **Extra data per reading**: snow (flag/amount, details TBD) and a free-text
+  comment. Comments are stored even if the app does not exploit them yet.
+- **Statistics**: cumulative totals, comparisons between periods/years and
+  number of rainy days are all in scope; the challenge is keeping the UI tidy.
+- **No historical import**: history starts with the first reading in the app.
+- **Google Sheet owner**: the maintainer's account; the maintainer does the setup.
