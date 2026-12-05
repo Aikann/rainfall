@@ -97,3 +97,23 @@ test('changes the text size of the whole app', async ({ page }) => {
   await expect.poll(rootFontSize).toBe('17px')
   expect(await fontSizeOf('Réglages')).toBeLessThan(largeTitle)
 })
+
+test('changes the first name from the settings', async ({ page }) => {
+  await openApp(page, '/#/settings')
+  const field = page.getByRole('textbox', { name: 'Prénom' })
+  await expect(field).toHaveValue('Camille')
+  const save = page.getByRole('button', { name: 'Enregistrer le prénom' })
+  await expect(save).toHaveCount(0)
+
+  await field.fill('')
+  await save.click()
+  await expect(page.getByRole('alert')).toHaveText('Indiquez un prénom.')
+
+  await field.fill('  Dominique ')
+  await save.click()
+  await expect(page.getByText('Prénom enregistré')).toBeVisible()
+  await expect(save).toHaveCount(0)
+
+  await page.goto('/#/')
+  await expect(page.getByRole('heading', { level: 1, name: 'Bonjour Dominique' })).toBeVisible()
+})
