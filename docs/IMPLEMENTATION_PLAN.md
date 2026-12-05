@@ -269,4 +269,15 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
   A rain-drop mascot (mockup "D · Goutte brillante") stands next to the
   greeting: it drops in, bounces with a small splash and settles each time
   the home screen opens (`src/lib/ui/Mascot.svelte`, decorative).
+- **Anecdotes of the mascot** (mockups A1–A2): one short anecdote a day in
+  a bubble under « Bonjour », in the drop's friendly but sober voice, without
+  category labels; tapping the drop shows another one. Kinds: favourite
+  towns (wettest this week, ratios, rain yesterday), home against a
+  favourite (days read only), France — a fixed list of 40 reference towns
+  fetched once a day in one multi-location request (wettest, driest, home's
+  rank; always said « parmi 40 grandes villes de France »), the gauge alone
+  (dry streaks, wettest day, a year ago, litres per m², rainy days), the
+  forecast, gauge against estimate. Only complete data; never the same kind
+  two days in a row nor one seen in the last 7 days; no bubble when nothing
+  certain; switch « Anecdotes de la goutte » in the settings (on by default).
 - **Later**: daily reminder notifications.
