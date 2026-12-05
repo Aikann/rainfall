@@ -63,24 +63,44 @@ type Settings = {
 ### Domain rules (step 1 implements and tests all of them)
 
 1. **No overlap**: two non-deleted readings never overlap (touching ends are fine).
+   A reading's end is strictly after its start; a `declared-dry` reading is 0 mm.
 2. **Default interval**: `start` = `end` of the latest reading, `end` = now.
    With no previous reading, the start must be given by the user.
 3. **Gauge not emptied**: the new reading replaces the previous one; its
    interval runs from the previous `start` to now (previous is soft-deleted).
-4. **Multi-day readings**: an interval longer than 36 h is _multi-day_.
+   The replacement is a `measured` reading with the new entry's values (amount,
+   snow, comment); if it is longer than 36 h it goes through rule 4.
+4. **Multi-day readings**: an interval longer than 36 h (strictly) is _multi-day_.
    - If the user answers "rain fell only since yesterday": split into a
      `declared-dry` reading of 0 mm from `start` to yesterday 00:00, and a
      `measured` reading from yesterday 00:00 to `end` holding the amount.
+     "Yesterday" is the local day before the day of `end`. No split when
+     `start` is already at or after yesterday 00:00. When `end` is after noon
+     the measured part is itself longer than 36 h and stays multi-day (only
+     the earlier days become known dry).
    - A 0 mm multi-day reading needs no question: all its days are dry.
 5. **Day attribution** (Météo-France convention): a non-multi-day reading
    belongs to the calendar day holding most of its interval (ties → the
-   earlier day). Several readings on one day add up.
+   earlier day), measured in real time (23 h / 25 h days on DST changes).
+   Several readings on one day add up.
 6. **Day status**: `rainy` (total ≥ threshold), `dry` (known, below threshold),
-   or `unknown` (no reading, or only covered by a multi-day reading with rain).
+   or `unknown` (no reading, or covered by a multi-day reading with rain).
+   A multi-day reading _covers_ the days daily readings at the same hour would
+   have been attributed to: every full day, the first day if it holds at least
+   half of it, the last day if it holds more than half of it (8 am Saturday →
+   8 am Tuesday covers Saturday–Monday). A day covered by a multi-day reading
+   with rain is `unknown` unless its own readings already reach the threshold
+   (then `rainy`). Days covered by a 0 mm multi-day reading are `dry`.
 7. **Totals**: month/year totals include multi-day readings, assigned to the
-   period holding most of their interval; daily charts show them separately.
+   month holding most of their interval (ties → earlier month); the year
+   follows the month, so a year total is the sum of its month totals. Daily
+   charts show multi-day readings separately. A period with no reading and no
+   known day has an unknown total (never 0).
 8. **Comparisons**: year view compares with the previous year _at the same
-   date_; month view compares with the same month of the previous year.
+   date_ (1 January → that date; 29 February → 28 February); month view
+   compares with the same month of the previous year. Year to date, a
+   multi-day reading of the date's month counts if at least half of its
+   interval lies before the end of the date, or if the date ends the month.
 
 ## Backup protocol (step 6)
 
