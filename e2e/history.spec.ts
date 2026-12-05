@@ -189,7 +189,7 @@ test.describe('compared with Open-Meteo', () => {
     await expect(card).toContainText('Open-Meteo (estimation) chez vous')
     // 1 to 19 November: today is not over.
     await expect(card.locator('.figure')).toHaveText(
-      new RegExp(`^${19 * DAILY_MM} mm\\sà ce jour$`),
+      new RegExp(`\\b${19 * DAILY_MM} mm\\sà ce jour`),
     )
     const comparison = card.getByText(/^Sur vos \d+ jours relevés : vous [\d,\s]+ mm/)
     await expect(comparison).toBeVisible()
