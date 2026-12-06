@@ -2,7 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { addDays, daysBetween, type DailyRain, type Place, type Reading } from '../domain'
 import { dailyReadings } from '../domain/test-fixtures'
 import {
+  bathtubsOnRoof,
+  cansPerM2,
   collectAnecdotes,
+  countText,
+  friendlyCount,
+  glassesPerM2,
+  landmarkOf,
+  todaysCandidates,
+  waterComparisons,
+  WATERING_CANS,
+  yearHeight,
   currentAnecdote,
   dryStreak,
   favoritesRainedYesterday,
@@ -76,6 +86,8 @@ function inputs(patch: Partial<AnecdoteInputs> & { readings?: Reading[] } = {}):
 }
 
 const texts = (list: Anecdote[]) => list.map((a) => plainText(a.segments))
+/** The plain sentences only (comparisons left out). */
+const plainTexts = (list: Anecdote[]) => texts(list.filter((a) => !a.comparison))
 
 describe('sentences', () => {
   it('merge plain text and keep bold segments apart', () => {
@@ -438,7 +450,7 @@ describe('gauge only', () => {
 
   it('11. tells the wettest day read this year', () => {
     const rs = readEveryDay((d) => (d === '2026-10-14' ? 32 : 1))
-    expect(texts(wettestDay(inputs({ readings: rs })))).toEqual([
+    expect(plainTexts(wettestDay(inputs({ readings: rs })))).toEqual([
       'Votre plus grosse pluie relevée cette année : 32 mm, le 14 octobre.',
     ])
     expect(wettestDay(inputs({ readings: readEveryDay(0) }))).toEqual([])
@@ -453,7 +465,9 @@ describe('gauge only', () => {
   })
 
   it('13. turns this month into litres per square metre', () => {
-    expect(texts(litresMonth(inputs({ readings: readings('2026-12-01', [40, 46.5]) })))).toEqual([
+    expect(
+      plainTexts(litresMonth(inputs({ readings: readings('2026-12-01', [40, 46.5]) }))),
+    ).toEqual([
       'Le saviez-vous ? Vos 86,5 mm de ce mois-ci, c’est 86,5 litres d’eau par mètre carré.',
     ])
     expect(litresMonth(inputs())).toEqual([])
@@ -498,6 +512,138 @@ describe('gauge only', () => {
         ),
       ),
     ).toEqual(['Déjà 3 jours de pluie ce mois-ci : plus que sur tout décembre 2025 (2).'])
+  })
+})
+
+describe('comparisons', () => {
+  it('round to friendly whole numbers, « environ » when rounded heavily', () => {
+    expect(friendlyCount(48)).toEqual({ count: 48, about: false })
+    expect(friendlyCount(4.3)).toEqual({ count: 4, about: false })
+    expect(friendlyCount(28.67)).toEqual({ count: 29, about: false })
+    expect(friendlyCount(2.4)).toEqual({ count: 2, about: true })
+    expect(friendlyCount(57.7)).toEqual({ count: 60, about: true })
+    expect(friendlyCount(55)).toEqual({ count: 55, about: false })
+    expect(friendlyCount(172)).toEqual({ count: 170, about: true })
+    expect(friendlyCount(200)).toEqual({ count: 200, about: false })
+  })
+
+  it('only count 2 objects or more, and not hundreds', () => {
+    expect(friendlyCount(1.99)).toBeNull()
+    expect(friendlyCount(0.3)).toBeNull()
+    expect(friendlyCount(2)).toEqual({ count: 2, about: false })
+    expect(friendlyCount(201)).toBeNull()
+    expect(friendlyCount(Number.NaN)).toBeNull()
+  })
+
+  it('agree in number', () => {
+    expect(countText({ count: 1, about: false }, WATERING_CANS)).toBe('1 arrosoir')
+    expect(countText({ count: 4, about: false }, WATERING_CANS)).toBe('4 arrosoirs')
+    expect(countText({ count: 60, about: true }, WATERING_CANS)).toBe('environ 60 arrosoirs')
+  })
+
+  it('turn millimetres into glasses, watering cans and bathtubs', () => {
+    // 1 mm = 1 L/m²: 4 glasses of 25 cl, a tenth of a 10 L can, 100 m² / 150 L.
+    expect(glassesPerM2(12)).toEqual({ count: 48, about: false })
+    expect(glassesPerM2(0.4)).toBeNull()
+    expect(glassesPerM2(51)).toBeNull()
+    expect(cansPerM2(43)).toEqual({ count: 4, about: false })
+    expect(cansPerM2(19)).toBeNull()
+    expect(bathtubsOnRoof(43)).toEqual({ count: 29, about: false })
+    expect(bathtubsOnRoof(2.9)).toBeNull()
+    expect(bathtubsOnRoof(3)).toEqual({ count: 2, about: false })
+  })
+
+  it('name the highest landmark reached, none below the ankle', () => {
+    expect(landmarkOf(99)).toBeNull()
+    expect(landmarkOf(100)).toBe('jusqu’à la cheville')
+    expect(landmarkOf(299)).toBe('jusqu’à la cheville')
+    expect(landmarkOf(300)).toBe('à mi-mollet')
+    expect(landmarkOf(820)).toBe('jusqu’aux genoux')
+    expect(landmarkOf(1000)).toBe('jusqu’à la taille')
+    expect(landmarkOf(2500)).toBe('jusqu’à la taille')
+  })
+
+  it('13. this month in glasses, watering cans and bathtubs', () => {
+    const list = waterComparisons(inputs({ readings: readings('2026-12-01', [20, 23]) }))
+    expect(list.every((a) => a.kind === 'litres-month' && a.comparison)).toBe(true)
+    expect(texts(list)).toEqual([
+      '43 mm ce mois-ci : de quoi remplir environ 170 verres d’eau sur chaque mètre carré du jardin.',
+      '43 mm ce mois-ci : de quoi remplir 4 arrosoirs sur chaque mètre carré.',
+      'Ce mois-ci, sur un toit de 100 m², il est tombé de quoi remplir 29 baignoires.',
+    ])
+    expect(list[1].segments.filter((s) => s.strong).map((s) => s.text)).toEqual([
+      '43 mm',
+      '4 arrosoirs',
+    ])
+    // Offered with the plain sentence, as variants of the same kind.
+    const all = litresMonth(inputs({ readings: readings('2026-12-01', [20, 23]) }))
+    expect(all.filter((a) => !a.comparison)).toHaveLength(1)
+    expect(new Set(all.map((a) => a.id)).size).toBe(all.length)
+  })
+
+  it('13. a small month: only what makes sense', () => {
+    // 1,2 mm: 5 glasses, no watering can, no bathtub (0,8).
+    const list = waterComparisons(inputs({ readings: readings('2026-12-01', [1.2]) }))
+    expect(texts(list)).toEqual([
+      '1,2 mm ce mois-ci : de quoi remplir 5 verres d’eau sur chaque mètre carré du jardin.',
+    ])
+    expect(waterComparisons(inputs())).toEqual([])
+  })
+
+  it('13. yesterday at home, only when read and rainy', () => {
+    const yesterday = (mm: number) =>
+      texts(waterComparisons(inputs({ readings: readings(YESTERDAY, [mm]) }))).filter((t) =>
+        t.startsWith('Hier'),
+      )
+    expect(yesterday(12)).toEqual([
+      'Hier, 12 mm chez vous : ça fait 48 verres d’eau sur chaque mètre carré du jardin.',
+      'Hier, sur un toit de 100 m², il est tombé de quoi remplir 8 baignoires.',
+    ])
+    expect(yesterday(25)).toEqual([
+      'Hier, 25 mm chez vous : ça fait 100 verres d’eau sur chaque mètre carré du jardin.',
+      'Hier, 25 mm chez vous : de quoi remplir environ 3 arrosoirs sur chaque mètre carré.',
+      'Hier, sur un toit de 100 m², il est tombé de quoi remplir 17 baignoires.',
+    ])
+    // Below the rainy-day threshold.
+    expect(yesterday(0.8)).toEqual([])
+    // Not read yesterday.
+    const notRead = waterComparisons(inputs({ readings: readings('2026-12-02', [12]) }))
+    expect(texts(notRead).filter((t) => t.startsWith('Hier'))).toEqual([])
+  })
+
+  it('11. the height of the year’s rain, gauge only', () => {
+    // 338 days read at 2,4 mm: 811,2 mm.
+    const list = yearHeight(inputs({ readings: readEveryDay(2.4) }))
+    expect(texts(list)).toEqual([
+      'Si toute la pluie de l’année restait sur place, vous auriez de l’eau jusqu’aux genoux (81 cm).',
+    ])
+    expect(list[0]).toMatchObject({ kind: 'wettest-day', comparison: true })
+    expect(list[0].segments.filter((s) => s.strong).map((s) => s.text)).toEqual([
+      'jusqu’aux genoux',
+    ])
+    // Also offered by the kind, next to its plain sentence.
+    const kind = wettestDay(inputs({ readings: readEveryDay(2.4) }))
+    expect(kind.map((a) => !!a.comparison)).toEqual([false, true])
+  })
+
+  it('11. says « vos jours relevés » when a few days were not read', () => {
+    const days = daysBetween('2026-01-21', YESTERDAY)
+    const rs = readings('2026-01-21', Array(days.length).fill(3))
+    // 20 days of 338 not read (6 %): still well covered.
+    expect(texts(yearHeight(inputs({ readings: rs })))).toEqual([
+      'Si toute la pluie relevée cette année restait sur place, vous auriez de l’eau jusqu’aux genoux (95 cm).',
+    ])
+  })
+
+  it('11. no height with too many days missing, below the ankle or early in the year', () => {
+    const days = daysBetween('2026-02-15', YESTERDAY)
+    const rs = readings('2026-02-15', Array(days.length).fill(3))
+    expect(yearHeight(inputs({ readings: rs }))).toEqual([])
+    expect(yearHeight(inputs({ readings: readEveryDay(0.2) }))).toEqual([])
+    const january = readings('2026-01-01', Array(19).fill(10))
+    expect(yearHeight(inputs({ today: '2026-01-20', readings: january }))).toEqual([])
+    // Estimates are never used: no readings, no height.
+    expect(yearHeight(inputs({ home: { place: home, rain: yearOf(5) } }))).toEqual([])
   })
 })
 
@@ -620,21 +766,64 @@ describe('choosing the anecdote of the day', () => {
     }
   })
 
-  it('never repeats an anecdote seen in the last 7 days', () => {
+  it('never repeats an anecdote seen in the last 3 days, and prefers new ones', () => {
     const { shown } = simulate('2026-11-01', 40)
     shown.forEach((a, i) => {
       if (!a) return
-      const before = shown.slice(Math.max(0, i - 7), i).map((b) => b?.id)
+      const before = shown.slice(Math.max(0, i - 3), i).map((b) => b?.id)
       expect(before).not.toContain(a.id)
     })
-    // Eight anecdotes, one a day: each comes back after a week.
-    expect(shown.filter((a) => a !== null).length).toBeGreaterThan(30)
+    // Every anecdote is told in the first days.
+    expect(new Set(shown.slice(0, POOL.length + 2).map((a) => a?.id)).size).toBe(POOL.length)
+    // Something to tell every day.
+    expect(shown.every((a) => a !== null)).toBe(true)
   })
 
-  it('shows nothing rather than a repeat', () => {
+  it('shows nothing rather than a repeat within 3 days, and repeats on day 4', () => {
     const pool = [fake('dry-streak', 1)]
-    const { shown } = simulate(TODAY, 3, pool)
-    expect(shown.map((a) => a?.id ?? null)).toEqual([pool[0].id, null, null])
+    const { shown } = simulate(TODAY, 6, pool)
+    expect(shown.map((a) => a?.id ?? null)).toEqual([
+      pool[0].id,
+      null,
+      null,
+      null,
+      pool[0].id,
+      null,
+    ])
+  })
+
+  it('repeats one seen 4 days ago, not 3 days ago', () => {
+    const a = fake('dry-streak', 1)
+    const seen = (days: number): HistoryEntry[] => [
+      { day: addDays(TODAY, -days), kind: a.kind, id: a.id, daily: true },
+    ]
+    expect(currentAnecdote([a], seen(3), TODAY).anecdote).toBeNull()
+    expect(currentAnecdote([a], seen(4), TODAY).anecdote).toEqual(a)
+    expect(currentAnecdote([a], seen(7), TODAY).anecdote).toEqual(a)
+  })
+
+  it('repeats the one seen longest ago, avoiding yesterday’s kind if it can', () => {
+    const [d1, d2, w, y] = [
+      fake('dry-streak', 1),
+      fake('dry-streak', 2),
+      fake('wettest-day', 1),
+      fake('year-ago', 1),
+    ]
+    const entry = (a: Anecdote, days: number): HistoryEntry => ({
+      day: addDays(TODAY, -days),
+      kind: a.kind,
+      id: a.id,
+      daily: true,
+    })
+    const history = [entry(d1, 7), entry(y, 6), entry(w, 5), entry(d2, 1)]
+    // d1 was seen longest ago but is of yesterday's kind: y comes first.
+    expect(currentAnecdote([d1, d2, w, y], history, TODAY).anecdote).toEqual(y)
+    expect(currentAnecdote([d1, d2, w], history, TODAY).anecdote).toEqual(w)
+    // Only yesterday's kind is left: better than nothing.
+    expect(currentAnecdote([d1, d2], history, TODAY).anecdote).toEqual(d1)
+    // A new sentence still comes before any repeat.
+    const fresh = fake('next-rain', 1)
+    expect(currentAnecdote([d1, w, y, fresh], history, TODAY).anecdote).toEqual(fresh)
   })
 
   it('shows nothing when nothing is certain', () => {
@@ -667,7 +856,7 @@ describe('a tap on the mascot', () => {
     expect(currentAnecdote(POOL, tap.history, TODAY).anecdote).toEqual(tap.anecdote)
   })
 
-  it('goes through every anecdote before coming back to the oldest one', () => {
+  it('goes through every anecdote, then comes back to the one seen longest ago', () => {
     let s = currentAnecdote(POOL, [], TODAY)
     const ids = [s.anecdote!.id]
     for (let i = 0; i < POOL.length; i++) {
@@ -675,7 +864,21 @@ describe('a tap on the mascot', () => {
       ids.push(s.anecdote!.id)
     }
     expect(new Set(ids.slice(0, POOL.length)).size).toBe(POOL.length)
+    // A tap always shows something else: the first one comes back.
     expect(ids[POOL.length]).toBe(ids[0])
+    expect(s.changed).toBe(true)
+  })
+
+  it('may come back to one seen more than 3 days ago', () => {
+    const [a, b] = [fake('dry-streak', 1), fake('wettest-day', 1)]
+    const old: HistoryEntry = { day: addDays(TODAY, -4), kind: b.kind, id: b.id, daily: true }
+    const recent: HistoryEntry = { day: addDays(TODAY, -3), kind: b.kind, id: b.id, daily: true }
+    const today: HistoryEntry = { day: TODAY, kind: a.kind, id: a.id, daily: true }
+    expect(nextAnecdote([a, b], [old, today], TODAY, a).anecdote).toEqual(b)
+    // Seen 3 days ago: still shown on a tap (something else rather than nothing).
+    expect(nextAnecdote([a, b], [recent, today], TODAY, a).anecdote).toEqual(b)
+    // With no other sentence at all, the current one stays.
+    expect(nextAnecdote([a], [today], TODAY, a)).toMatchObject({ anecdote: a, changed: false })
   })
 
   it('keeps the only anecdote there is', () => {
@@ -690,5 +893,75 @@ describe('a tap on the mascot', () => {
     const tap = nextAnecdote(POOL, day.history, TODAY, day.anecdote!)
     const tomorrow = currentAnecdote(POOL, tap.history, addDays(TODAY, 1))
     expect([day.anecdote!.id, tap.anecdote!.id]).not.toContain(tomorrow.anecdote!.id)
+  })
+})
+
+// ---------------------------------------------------------- Comparisons
+
+function variant(kind: AnecdoteKind, n: number): Anecdote {
+  return { ...fake(kind, 100 + n), comparison: true }
+}
+
+describe('choosing among comparisons', () => {
+  const litres = [
+    fake('litres-month', 1),
+    variant('litres-month', 1),
+    variant('litres-month', 2),
+    variant('litres-month', 3),
+  ]
+
+  it('offers each plain sentence and one comparison per kind, chosen by the day', () => {
+    const pool = [...litres, fake('wettest-day', 1), variant('wettest-day', 1)]
+    const today = todaysCandidates(pool, TODAY)
+    expect(today.filter((a) => !a.comparison)).toHaveLength(2)
+    const comparisons = today.filter((a) => a.comparison)
+    expect(comparisons.map((a) => a.kind).sort()).toEqual(['litres-month', 'wettest-day'])
+    // The same all day, whatever the order.
+    expect(todaysCandidates([...pool].reverse(), TODAY).filter((a) => a.comparison)).toEqual(
+      expect.arrayContaining(comparisons),
+    )
+    // Another day may bring another comparison.
+    const chosen = new Set(
+      Array.from(
+        { length: 30 },
+        (_, i) => todaysCandidates(litres, addDays(TODAY, i)).find((a) => a.comparison)!.id,
+      ),
+    )
+    expect(chosen.size).toBe(3)
+  })
+
+  it('never offers a comparison without a plain sentence of its kind', () => {
+    expect(todaysCandidates(litres.slice(1), TODAY)).toEqual([])
+    expect(currentAnecdote(litres.slice(1), [], TODAY).anecdote).toBeNull()
+  })
+
+  it('does not force comparisons: the plain sentence is told as often', () => {
+    const picks = Array.from(
+      { length: 300 },
+      (_, i) => currentAnecdote(litres, [], addDays('2026-01-01', i)).anecdote!,
+    )
+    const compared = picks.filter((a) => a.comparison).length
+    expect(compared).toBeGreaterThan(300 * 0.3)
+    expect(compared).toBeLessThan(300 * 0.7)
+  })
+
+  it('does not tell comparisons more often than their kind', () => {
+    const pool = [...POOL, variant('litres-month', 1), variant('litres-month', 2)]
+    const picks = Array.from(
+      { length: 300 },
+      (_, i) => currentAnecdote(pool, [], addDays('2026-01-01', i)).anecdote!.kind,
+    )
+    expect(picks.filter((k) => k === 'litres-month').length).toBeLessThan(300 * 0.3)
+  })
+
+  it('a tap never shows a comparison other than the one of the day', () => {
+    const today = todaysCandidates(litres, TODAY)
+    let s = currentAnecdote(litres, [], TODAY)
+    const shown = [s.anecdote!]
+    for (let i = 0; i < 4; i++) {
+      s = nextAnecdote(litres, s.history, TODAY, s.anecdote!)
+      shown.push(s.anecdote!)
+    }
+    for (const a of shown) expect(today).toContainEqual(a)
   })
 })

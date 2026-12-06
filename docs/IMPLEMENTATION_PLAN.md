@@ -278,8 +278,14 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
   rank; always said « parmi 40 grandes villes de France »), the gauge alone
   (dry streaks, wettest day, a year ago, litres per m², rainy days), the
   forecast, gauge against estimate. Only complete data; never the same kind
-  two days in a row nor one seen in the last 7 days; no bubble when nothing
-  certain; switch « Anecdotes de la goutte » in the settings (`showAnecdotes`,
+  two days in a row nor one seen in the last 7 days (with nothing new, a
+  sentence seen more than 3 days ago may come back); no bubble when nothing
+  certain; a few quantity sentences also come as concrete comparisons
+  (glasses, watering cans, bathtubs on a 100 m² roof, water up to the knees),
+  never forced, from the gauge only; switch « Anecdotes de la goutte » in the settings (`showAnecdotes`,
   absent = on). Code: `src/lib/anecdotes/` (one pure function per kind, a
   choice seeded by the day, history in localStorage).
+- **Records since 1940** on a town's page: the wettest and the driest
+  complete year, from the Open-Meteo archive (ERA5 reanalysis, said in a
+  note), fetched only when the page opens and cached as yearly totals.
 - **Later**: daily reminder notifications.

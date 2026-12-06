@@ -30,6 +30,16 @@ import {
   yearToDate,
 } from '../elsewhere'
 import { formatAmount } from '../format'
+import {
+  bathtubsOnRoof,
+  BATHTUBS,
+  cansPerM2,
+  countText,
+  glassesPerM2,
+  GLASSES,
+  landmarkOf,
+  WATERING_CANS,
+} from './comparisons'
 import { gaugeDays, type GaugeFacts } from './gauge'
 import {
   dayAndMonth,
@@ -64,6 +74,12 @@ export type Anecdote = {
   /** The same fact said the same way has the same id (for the « already seen » rule). */
   id: string
   segments: Segment[]
+  /**
+   * A concrete comparison (glasses, bathtubs…): another way of saying a
+   * figure of the kind. Only told alongside a plain sentence of its kind,
+   * one per kind a day (see `select.ts`).
+   */
+  comparison?: boolean
 }
 
 export type PlaceEstimate = { place: Place; rain: DailyRain }
@@ -90,9 +106,17 @@ export const MIN_RANK_DAYS = 30
 /** Shortest dry streak worth telling, and shortest record. */
 export const MIN_DRY_STREAK = 5
 export const MIN_DRY_RECORD = 7
+/** The year's height of water needs this share of the days since 1 January read… */
+export const MIN_YEAR_COVERAGE = 0.9
+/** …and this many days since 1 January. */
+export const MIN_YEAR_DAYS = 30
 
 function anecdote(kind: AnecdoteKind, segments: Segment[]): Anecdote {
   return { kind, id: `${kind}:${plainText(segments)}`, segments }
+}
+
+function comparison(kind: AnecdoteKind, segments: Segment[]): Anecdote {
+  return { ...anecdote(kind, segments), comparison: true }
 }
 
 const mm = (value: number) => `${formatAmount(value)} mm`
@@ -517,6 +541,34 @@ export function wettestDay(inputs: AnecdoteInputs): Anecdote[] {
         `, le ${dayAndMonth(best.day)}.`,
       ),
     ),
+    ...yearHeight(inputs),
+  ]
+}
+
+/**
+ * 11, comparison. The height the year's rain would reach, on the days read
+ * since 1 January (gauge only), when nearly every day was read.
+ */
+export function yearHeight(inputs: AnecdoteInputs): Anecdote[] {
+  const { gauge, today } = inputs
+  if (parseDayKey(gauge.lastDay).year !== parseDayKey(today).year) return []
+  const days = gaugeDays(gauge, `${today.slice(0, 4)}-01-01`, gauge.lastDay)
+  const read = days.flatMap((d) => (d.amountMm === null ? [] : [d.amountMm]))
+  if (days.length < MIN_YEAR_DAYS || read.length < days.length * MIN_YEAR_COVERAGE) return []
+  const total = read.reduce((a, b) => a + b, 0)
+  const landmark = landmarkOf(total)
+  if (!landmark) return []
+  const rain =
+    read.length === days.length ? 'toute la pluie de l’année' : 'toute la pluie relevée cette année'
+  return [
+    comparison(
+      'wettest-day',
+      sentence(
+        `Si ${rain} restait sur place, vous auriez de l’eau `,
+        strong(landmark),
+        ` (${Math.round(total / 10)} cm).`,
+      ),
+    ),
   ]
 }
 
@@ -553,7 +605,91 @@ export function litresMonth(inputs: AnecdoteInputs): Anecdote[] {
         ' d’eau par mètre carré.',
       ),
     ),
+    ...waterComparisons(inputs),
   ]
+}
+
+/**
+ * 13, comparisons. This month's rain and yesterday's (read and rainy) in
+ * glasses or watering cans on each square metre, or bathtubs from a roof.
+ */
+export function waterComparisons(inputs: AnecdoteInputs): Anecdote[] {
+  const { gauge, today } = inputs
+  const result: Anecdote[] = []
+  const say = (segments: Segment[]) => result.push(comparison('litres-month', segments))
+  const month = gauge.thisMonth.totalMm
+  if (month !== null && month >= RAIN_MM) {
+    const glasses = glassesPerM2(month)
+    const cans = cansPerM2(month)
+    const baths = bathtubsOnRoof(month)
+    if (glasses) {
+      say(
+        sentence(
+          strong(mm(month)),
+          ' ce mois-ci : de quoi remplir ',
+          strong(countText(glasses, GLASSES)),
+          ' sur chaque mètre carré du jardin.',
+        ),
+      )
+    }
+    if (cans) {
+      say(
+        sentence(
+          strong(mm(month)),
+          ' ce mois-ci : de quoi remplir ',
+          strong(countText(cans, WATERING_CANS)),
+          ' sur chaque mètre carré.',
+        ),
+      )
+    }
+    if (baths) {
+      say(
+        sentence(
+          'Ce mois-ci, sur un toit de 100 m², il est tombé de quoi remplir ',
+          strong(countText(baths, BATHTUBS)),
+          '.',
+        ),
+      )
+    }
+  }
+  const entry = gauge.days.get(yesterdayOf(today))
+  const yesterday = entry?.amountMm ?? null
+  if (entry?.status === 'rainy' && yesterday !== null && yesterday >= gauge.thresholdMm) {
+    const glasses = glassesPerM2(yesterday)
+    const cans = cansPerM2(yesterday)
+    const baths = bathtubsOnRoof(yesterday)
+    const start = `Hier, ${mm(yesterday)} chez vous : `
+    if (glasses) {
+      say(
+        sentence(
+          start,
+          'ça fait ',
+          strong(countText(glasses, GLASSES)),
+          ' sur chaque mètre carré du jardin.',
+        ),
+      )
+    }
+    if (cans) {
+      say(
+        sentence(
+          start,
+          'de quoi remplir ',
+          strong(countText(cans, WATERING_CANS)),
+          ' sur chaque mètre carré.',
+        ),
+      )
+    }
+    if (baths) {
+      say(
+        sentence(
+          'Hier, sur un toit de 100 m², il est tombé de quoi remplir ',
+          strong(countText(baths, BATHTUBS)),
+          '.',
+        ),
+      )
+    }
+  }
+  return result
 }
 
 /** 14. Rainy days this month so far against the whole same month last year. */
