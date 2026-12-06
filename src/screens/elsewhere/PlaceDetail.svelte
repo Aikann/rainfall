@@ -91,8 +91,9 @@
       ? [
           {
             label: 'Moyenne par an',
-            // An en dash between the years; VoiceOver reads « 2016 à 2025 ».
             when: `${average.from}–${average.to}`,
+            // VoiceOver may read the dash as « tiret »: said in words instead.
+            spoken: `de ${average.from} à ${average.to}`,
             mm: average.averageMm,
           },
         ]
@@ -238,7 +239,12 @@
           <div>
             <dt>{row.label}</dt>
             <dd>
-              <strong>{row.when}</strong>
+              {#if 'spoken' in row}
+                <strong aria-hidden="true">{row.when}</strong>
+                <span class="visually-hidden">{row.spoken}</span>
+              {:else}
+                <strong>{row.when}</strong>
+              {/if}
               <span aria-hidden="true">·</span>
               <span class="visually-hidden">,</span>
               <strong>{formatAmount(row.mm)} mm</strong>
@@ -440,7 +446,8 @@
 
   /* About the room the two years take: the card does not grow when they come. */
   .records-pending {
-    min-height: 5.5rem;
+    /* About the three rows, so nothing jumps when they arrive. */
+    min-height: 8.5rem;
   }
 
   .records {
@@ -459,5 +466,10 @@
     margin: 0;
     font-size: var(--text-title-sm);
     line-height: 1.25;
+  }
+
+  /* « 2016–2025 » and « 1 460 mm » never break in the middle. */
+  .records dd strong {
+    white-space: nowrap;
   }
 </style>

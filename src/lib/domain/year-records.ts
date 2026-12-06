@@ -74,7 +74,9 @@ export function recentAverage(totals: readonly YearTotal[]): YearAverage | null 
   const to = Math.max(...totals.map((t) => t.year))
   const from = to - AVERAGE_YEARS + 1
   const recent = totals.filter((t) => t.year >= from && t.year <= to)
-  if (new Set(recent.map((t) => t.year)).size !== AVERAGE_YEARS) return null
+  // Each of the ten years, once.
+  if (recent.length !== AVERAGE_YEARS || new Set(recent.map((t) => t.year)).size !== AVERAGE_YEARS)
+    return null
   const sum = recent.reduce((total, t) => total + t.totalMm, 0)
   return { from, to, averageMm: Math.round(sum / AVERAGE_YEARS) }
 }
