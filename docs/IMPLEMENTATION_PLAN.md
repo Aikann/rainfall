@@ -269,4 +269,11 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
   A rain-drop mascot (mockup "D · Goutte brillante") stands next to the
   greeting: it drops in, bounces with a small splash and settles each time
   the home screen opens (`src/lib/ui/Mascot.svelte`, decorative).
+- **Anecdotes of the mascot** (mockups « Anecdote »): one short fact a day
+  in a speech bubble under the greeting (`src/lib/anecdotes/`: one pure
+  function per kind, a choice seeded by the day, never the same kind two days
+  in a row nor a sentence seen in the last 7 days, history in localStorage);
+  a tap on the mascot tells another one. Only certain facts (complete data),
+  gauge-only ones offline, no bubble otherwise. Switch « Anecdotes de la
+  goutte » in the settings (`showAnecdotes`, absent = on).
 - **Later**: daily reminder notifications.

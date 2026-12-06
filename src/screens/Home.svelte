@@ -92,7 +92,7 @@
     </div>
   </div>
   {#if anecdote.current}
-    <AnecdoteBubble segments={anecdote.current.segments} />
+    <AnecdoteBubble anecdote={anecdote.current} />
   {/if}
 </div>
 

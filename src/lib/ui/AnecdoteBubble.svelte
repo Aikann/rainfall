@@ -5,17 +5,17 @@
   interrupting. It fades in gently when it appears (not with "reduce motion").
 -->
 <script lang="ts">
-  import type { Segment } from '../anecdotes'
+  import type { Anecdote } from '../anecdotes'
 
-  let { segments }: { segments: readonly Segment[] } = $props()
+  let { anecdote }: { anecdote: Anecdote } = $props()
 </script>
 
 <div class="bubble" data-testid="anecdote">
   <span class="tail" aria-hidden="true"></span>
-  {#key segments}
+  {#key anecdote.id}
     <!-- One line: any space around a segment would show before the punctuation. -->
     <!-- prettier-ignore -->
-    <p class="text">{#each segments as segment, i (i)}{#if segment.strong}<strong>{segment.text}</strong>{:else}{segment.text}{/if}{/each}</p>
+    <p class="text">{#each anecdote.segments as segment, i (i)}{#if segment.strong}<strong>{segment.text}</strong>{:else}{segment.text}{/if}{/each}</p>
   {/key}
 </div>
 
