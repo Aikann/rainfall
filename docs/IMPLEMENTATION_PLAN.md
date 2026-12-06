@@ -279,5 +279,7 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
   (dry streaks, wettest day, a year ago, litres per m², rainy days), the
   forecast, gauge against estimate. Only complete data; never the same kind
   two days in a row nor one seen in the last 7 days; no bubble when nothing
-  certain; switch « Anecdotes de la goutte » in the settings (on by default).
+  certain; switch « Anecdotes de la goutte » in the settings (`showAnecdotes`,
+  absent = on). Code: `src/lib/anecdotes/` (one pure function per kind, a
+  choice seeded by the day, history in localStorage).
 - **Later**: daily reminder notifications.
