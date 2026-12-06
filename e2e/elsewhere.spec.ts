@@ -49,7 +49,13 @@ function rainOn(day: string, latitude: number): number {
   return (Number(day.slice(8)) % 3) * (latitude > 47 ? 2 : 1)
 }
 
-/** Serves Open-Meteo (search, forecast, historical forecast) from the data above. */
+/** Archive since 1940: 2 mm a day, but 4 in 2023 and 1 in 1953. */
+function archiveRainOn(day: string): number {
+  const year = day.slice(0, 4)
+  return year === '2023' ? 4 : year === '1953' ? 1 : 2
+}
+
+/** Serves Open-Meteo (search, forecast, historical forecast, archive) from the data above. */
 async function fakeOpenMeteo(page: Page) {
   const server = { offline: false, requests: 0 }
   await page.route('https://*.open-meteo.com/**', async (route) => {
@@ -72,10 +78,10 @@ async function fakeOpenMeteo(page: Page) {
             addDays(TODAY, -Number(url.searchParams.get('past_days') ?? 0)),
             addDays(TODAY, Number(url.searchParams.get('forecast_days') ?? 7) - 1),
           )
-    return route.fulfill({
-      json: { daily: { time: days, precipitation_sum: days.map((d) => rainOn(d, latitude)) } },
-      headers,
-    })
+    const rain = url.hostname.startsWith('archive')
+      ? days.map(archiveRainOn)
+      : days.map((d) => rainOn(d, latitude))
+    return route.fulfill({ json: { daily: { time: days, precipitation_sum: rain } }, headers })
   })
   return server
 }
@@ -167,6 +173,14 @@ test('a town opens on its forecast and can leave the favourites', async ({ page 
   await expect(page.getByRole('heading', { name: 'Prévisions' })).toBeVisible()
   await expect(page.getByTestId('week-total')).toHaveText('14 mm')
   await expect(page.getByText('Estimations Open-Meteo, pas des mesures.')).toBeVisible()
+
+  // The wettest and the driest year since 1940, the current one left out.
+  const records = page.getByTestId('year-records')
+  await expect(records).toContainText(/Année la plus pluvieuse\s*2023\s*·[\s,]*1\s460 mm/)
+  await expect(records).toContainText(/Année la moins pluvieuse\s*1953\s*·[\s,]*365 mm/)
+  await expect(
+    page.getByText('D’après les archives Open-Meteo (depuis 1940), hors année en cours.'),
+  ).toBeVisible()
 
   const star = page.getByRole('button', { name: 'Retirer des favoris' })
   await expect(star).toHaveAttribute('aria-pressed', 'true')

@@ -20,7 +20,7 @@ function fakeClient() {
     missing: [] as number[],
     client: {
       yearTotals: async (place: Place, toYear: number) => {
-        fake.calls.push({ place: place.name, toYear })
+        fake.calls.push({ place: place.name ?? '', toYear })
         if (fake.failing) throw new WeatherError('offline')
         const years: YearTotal[] = []
         for (let year = 1940; year <= toYear; year++) {
