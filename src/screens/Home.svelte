@@ -20,6 +20,8 @@
   import Icon from '../lib/ui/Icon.svelte'
   import IconButton from '../lib/ui/IconButton.svelte'
   import Mascot from '../lib/ui/Mascot.svelte'
+  import AnecdoteBubble from '../lib/ui/AnecdoteBubble.svelte'
+  import { DailyAnecdote } from '../lib/anecdotes/daily-anecdote.svelte'
 
   /** A second tap within this delay is ignored (it would record an empty interval). */
   const REPEAT_GUARD_MS = 2 * 60_000
@@ -38,6 +40,7 @@
     ),
   )
   let hasReadings = $derived(activeReadings(app.readings).length > 0)
+  const anecdote = new DailyAnecdote()
   let saving = $state(false)
 
   async function noRain() {
@@ -80,12 +83,20 @@
   <IconButton label="Réglages" icon="gear" href={hrefs.settings} />
 </div>
 
-<div class="greeting">
-  <Mascot />
-  <div class="greeting-text">
-    <h1 tabindex="-1">{greeting}</h1>
-    <p class="date" data-testid="today">{today}</p>
+<div class="hello">
+  <div class="greeting">
+    <Mascot onclick={() => anecdote.next()} />
+    <div class="greeting-text">
+      <h1 tabindex="-1">{greeting}</h1>
+      <p class="date" data-testid="today">{today}</p>
+    </div>
   </div>
+  {#if anecdote.current}
+    <AnecdoteBubble anecdote={anecdote.current} />
+  {:else if anecdote.pending}
+    <!-- The bubble's room while the sources answer: the buttons below do not jump. -->
+    <div class="bubble-room" aria-hidden="true"></div>
+  {/if}
 </div>
 
 <Card href={last ? hrefs.readings : undefined} as="section" labelledby="last-reading-title">
@@ -146,6 +157,11 @@
 </div>
 
 <style>
+  .bubble-room {
+    /* About a two-line bubble at the chosen text size. */
+    min-height: calc(2 * 1.35em + 28px);
+  }
+
   p {
     margin: 0;
   }
@@ -171,6 +187,12 @@
 
   .restore-action {
     margin-top: 12px;
+  }
+
+  .hello {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .greeting {

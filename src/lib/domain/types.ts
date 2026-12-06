@@ -57,6 +57,8 @@ export type Settings = {
   favoritePlaces?: Place[]
   /** Open-Meteo estimates on the history charts; absent = shown. */
   showEstimates?: boolean
+  /** The mascot's daily anecdote on the home screen; absent = shown. */
+  showAnecdotes?: boolean
 }
 
 /** A town found with the Open-Meteo geocoding search. */

@@ -3,8 +3,10 @@
   small splash and settles, once per visit to the home screen, and again
   when tapped; with "reduce motion" it simply sits there. Decorative: hidden
   from screen readers and out of the keyboard order (the tap is a bonus).
+  `onclick` is told of each tap (the home screen shows another anecdote).
 -->
 <script lang="ts">
+  let { onclick }: { onclick?: () => void } = $props()
   const id = $props.id()
   /** Each tap re-creates the drawing, which restarts its animation. */
   let plays = $state(0)
@@ -16,7 +18,10 @@
   tabindex="-1"
   aria-hidden="true"
   data-testid="mascot"
-  onclick={() => plays++}
+  onclick={() => {
+    plays++
+    onclick?.()
+  }}
 >
   {#key plays}
     <svg
@@ -77,6 +82,9 @@
     flex: none;
     display: flex;
     align-items: center;
+    justify-content: center;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
     padding: 0;
     border: none;
     background: none;
