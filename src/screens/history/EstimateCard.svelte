@@ -31,7 +31,12 @@
     unavailable,
     empty = 'Pas d’estimation pour ce mois',
   }: Props = $props()
+
+  // The history screen showing this card, to come back to it (month or year, and its period).
+  let back = $state(location.hash)
 </script>
+
+<svelte:window onhashchange={() => (back = location.hash)} />
 
 {#snippet globe()}
   <span class="icon" aria-hidden="true">
@@ -53,7 +58,7 @@
 {/snippet}
 
 {#if status === 'none'}
-  <Card href={hrefs.homePlace} padding="compact">
+  <Card href={hrefs.homePlace(back)} padding="compact">
     <span class="row" data-testid="estimate-invite">
       {@render globe()}
       <span class="invite">Comparer avec Open-Meteo : choisissez votre commune</span>

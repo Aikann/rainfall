@@ -110,6 +110,19 @@ test('the home town is chosen from the settings', async ({ page }) => {
   await expect(home).toContainText('Demain : sec')
 })
 
+test('the home town chosen from « Ailleurs » comes back to « Ailleurs »', async ({ page }) => {
+  await fakeOpenMeteo(page)
+  await openApp(page, '/#/elsewhere')
+  await page.getByRole('link', { name: /Choisir la commune/ }).click()
+  await expect(heading(page, 'Commune de la maison')).toBeVisible()
+  await page.getByLabel('Nom de la ville').fill('Lyon')
+  await page.getByRole('button', { name: /^Lyon/ }).click()
+  await expect(heading(page, 'Ailleurs')).toBeVisible()
+  await expect(page.getByRole('link', { name: /Chez vous/ }).getByTestId('week-total')).toHaveText(
+    '7 mm',
+  )
+})
+
 test('a favourite town is added from the search and shown in « Ailleurs »', async ({ page }) => {
   await fakeOpenMeteo(page)
   await openApp(page, '/#/elsewhere')

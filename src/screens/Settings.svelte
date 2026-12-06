@@ -117,7 +117,7 @@
             .filter(Boolean)
             .join(', ')
         : 'Pas encore choisie'}
-      href={hrefs.homePlace}
+      href={hrefs.homePlace()}
     />
   </Card>
   <p class="muted">Elle sert à comparer vos relevés avec les estimations d’Open-Meteo.</p>

@@ -75,7 +75,8 @@ test.describe('with demo data', () => {
   }) => {
     const invite = page.getByRole('link', { name: /Comparer avec Open-Meteo/ })
     await expect(invite).toBeVisible()
-    await expect(invite).toHaveAttribute('href', '#/settings/home')
+    // The search comes back to this history once the town is chosen.
+    await expect(invite).toHaveAttribute('href', /^#\/settings\/home\/%23%2Fhistory/)
     await expect(page.locator('[data-series="estimate"]')).toHaveCount(0)
   })
 

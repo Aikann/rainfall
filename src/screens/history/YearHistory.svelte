@@ -100,7 +100,8 @@
     ...(marks
       ? [
           {
-            name: ESTIMATE_LABEL,
+            // Same words as the legend (the hidden table read by VoiceOver).
+            name: `${year}, ${ESTIMATE_LABEL}`,
             color: 'var(--color-estimate)',
             kind: 'mark' as const,
             id: 'estimate',
@@ -108,11 +109,18 @@
         ]
       : []),
   ])
+  // Each item says its year: the grey marks are the estimate of the blue bars' year.
   let legend = $derived<LegendItem[]>([
-    { label: String(year), kind: 'bar', color: 'var(--gradient-bar)' },
-    { label: String(year - 1), kind: 'bar', color: 'var(--color-comparison)' },
+    { label: `${year}, vos relevés`, kind: 'bar', color: 'var(--gradient-bar)' },
+    { label: `${year - 1}, vos relevés`, kind: 'bar', color: 'var(--color-comparison)' },
     ...(marks
-      ? [{ label: ESTIMATE_LABEL, kind: 'mark' as const, color: 'var(--color-estimate)' }]
+      ? [
+          {
+            label: `${year}, Open-Meteo (estimation)`,
+            kind: 'mark' as const,
+            color: 'var(--color-estimate)',
+          },
+        ]
       : []),
   ])
 </script>
@@ -150,6 +158,12 @@
 <Card padding="compact">
   <BarChart title={`Pluie par mois, ${year} comparé à ${year - 1}`} {series} {groups} />
   <ChartLegend items={legend} />
+  {#if marks}
+    <p class="note">
+      Le trait gris sur chaque mois : la pluie qu’Open-Meteo estime chez vous en {year}, à comparer
+      à la barre bleue.
+    </p>
+  {/if}
   {#if hasEstimate}<EstimateToggle />{/if}
 </Card>
 
@@ -163,6 +177,12 @@
 </div>
 
 <style>
+  .note {
+    margin-top: 8px;
+    font-size: var(--text-secondary);
+    color: var(--color-text-muted);
+  }
+
   p {
     margin: 0;
   }

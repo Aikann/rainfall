@@ -42,7 +42,7 @@
 {#if home && homeRain}
   <PlaceCard place={home} request={homeRain} {today} home />
 {:else}
-  <Card href={hrefs.homePlace} padding="compact">
+  <Card href={hrefs.homePlace(hrefs.elsewhere)} padding="compact">
     <div class="head">
       <span class="badge"><Icon name="home" size={1} strokeWidth={2.4} /></span>
       <h2 class="name">Chez vous</h2>

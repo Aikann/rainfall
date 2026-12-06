@@ -113,6 +113,7 @@ export class DailyAnecdote {
       today: this.#today,
       gauge: this.#gauge,
       home: this.#home && estimate(this.#homeRain, this.#home),
+      homeChosen: this.#home !== undefined,
       favorites: this.#favorites.flatMap((place, i) => {
         const known = estimate(this.#favoriteRain[i], place)
         return known ? [known] : []

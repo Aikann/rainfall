@@ -26,8 +26,8 @@ export type Route =
   | { name: 'place'; place: Place }
   /** Search a town to add to the favourites. */
   | { name: 'add-place' }
-  /** Search the home's town (from the settings). */
-  | { name: 'home-place' }
+  /** Search the home's town; `back`: the address to return to (the settings if absent). */
+  | { name: 'home-place'; back?: string }
 
 export type RouteName = Route['name']
 
@@ -54,7 +54,13 @@ export function parseRoute(hash: string): Route {
     return place ? { name: 'place', place } : HOME
   }
   if (first === 'settings' && second === 'home') {
-    return rest.length === 0 ? { name: 'home-place' } : HOME
+    if (rest.length === 0) return { name: 'home-place' }
+    if (rest.length > 1) return HOME
+    const back = safeDecode(rest[0]!)
+    // Only an address of the app itself, and never this search again.
+    return back?.startsWith('#/') && parseRoute(back).name !== 'home-place'
+      ? { name: 'home-place', back }
+      : { name: 'home-place' }
   }
   if (first === 'readings' && second !== undefined) {
     return rest.length === 0 ? { name: 'edit', id: decodeURIComponent(second) } : HOME
@@ -93,7 +99,7 @@ export function routeHref(route: Route): string {
     case 'add-place':
       return '#/elsewhere/add'
     case 'home-place':
-      return '#/settings/home'
+      return route.back ? `#/settings/home/${encodeURIComponent(route.back)}` : '#/settings/home'
     default:
       return `#/${route.name}`
   }
@@ -112,9 +118,18 @@ export const hrefs = {
   edit: (id: string) => routeHref({ name: 'edit', id }),
   elsewhere: routeHref({ name: 'elsewhere' }),
   addPlace: routeHref({ name: 'add-place' }),
-  homePlace: routeHref({ name: 'home-place' }),
+  /** The home town's search, coming back to `back` (an address of the app) once chosen. */
+  homePlace: (back?: string) => routeHref({ name: 'home-place', back }),
   place: (place: Place) => routeHref({ name: 'place', place }),
 } as const
+
+function safeDecode(part: string): string | undefined {
+  try {
+    return decodeURIComponent(part)
+  } catch {
+    return undefined
+  }
+}
 
 /** `48.39,-4.49` [/ name [/ region]] → a place; `undefined` when malformed. */
 function parsePlaceSegments(coordinates: string, rest: string[]): Place | undefined {

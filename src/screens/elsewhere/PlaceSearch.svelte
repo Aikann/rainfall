@@ -15,7 +15,10 @@
   import { searchPlaces } from '../../lib/weather/rain.svelte'
   import StarButton from './StarButton.svelte'
 
-  let { mode }: { mode: 'add' | 'home' } = $props()
+  let { mode, back }: { mode: 'add' | 'home'; back?: string } = $props()
+
+  /** Where the home search came from: back there once the town is chosen. */
+  let returnHref = $derived(back ?? hrefs.settings)
 
   const DEBOUNCE_MS = 300
 
@@ -98,7 +101,7 @@
     try {
       await updateSettings({ location: place })
       notify(`Commune de la maison : ${placeName(place)}`, undefined, true)
-      location.hash = hrefs.settings
+      location.hash = returnHref
     } finally {
       saving = false
     }
@@ -110,7 +113,7 @@
 {#if mode === 'add'}
   <PageHeader title="Ajouter une ville" backHref={hrefs.elsewhere} />
 {:else}
-  <PageHeader title="Commune de la maison" backHref={hrefs.settings} />
+  <PageHeader title="Commune de la maison" backHref={returnHref} />
   <p class="muted">
     Elle sert à comparer vos relevés avec les estimations d’Open-Meteo.
     {#if home}Actuellement : <strong>{placeName(home)}</strong>.{/if}
@@ -186,10 +189,10 @@
     l’ajouter.
   </p>
   {#if !home}
-    <Card href={hrefs.homePlace} padding="compact">
+    <Card href={hrefs.homePlace(hrefs.addPlace)} padding="compact">
       <p class="card-title">Chez vous</p>
       <p class="muted">
-        La commune de la maison se choisit de la même façon, une seule fois, dans Réglages.
+        Choisissez aussi la commune de la maison, une seule fois : vous reviendrez ensuite ici.
       </p>
     </Card>
   {/if}

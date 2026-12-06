@@ -73,6 +73,8 @@ export type AnecdoteInputs = {
   gauge: GaugeFacts
   /** The home town and its estimates (forecast included), when chosen and loaded. */
   home?: PlaceEstimate
+  /** A home town is chosen (even if its estimates are not loaded). */
+  homeChosen?: boolean
   /** The favourite towns; days not loaded are simply missing from `rain`. */
   favorites: PlaceEstimate[]
   /** The reference towns, only when every town is loaded; `count` is said in the sentences. */
@@ -150,34 +152,57 @@ function otherFavorites(inputs: AnecdoteInputs): PlaceEstimate[] {
   return favoritesOf(inputs).filter((f) => !home || !samePlace(f.place, home))
 }
 
+/** One of « vos villes »: a favourite, or the home town (« chez vous »). */
+type YourTown = PlaceEstimate & { home: boolean }
+
+/**
+ * « Vos villes »: the home town (always, favourite or not) and the other
+ * favourites. None while the home town is chosen but its estimates are missing:
+ * a sentence about « vos villes » must not silently leave home out.
+ */
+function yourTowns(inputs: AnecdoteInputs): YourTown[] {
+  if (inputs.homeChosen && !inputs.home) return []
+  const others = otherFavorites(inputs).map((f) => ({ ...f, home: false }))
+  return inputs.home ? [{ ...inputs.home, home: true }, ...others] : others
+}
+
+/** `chez vous`, `à Brest`. */
+const where = (town: YourTown) => (town.home ? 'chez vous' : atPlace(town.place))
+/** `que chez vous`, `qu’à Brest`. */
+const thanWhere = (town: YourTown) => (town.home ? 'que chez vous' : thanAt(town.place))
+
 // ------------------------------------------------------------ Favourites
 
 /** 1. The wettest favourite of the last 7 days. */
 export function favoritesWettestWeek(inputs: AnecdoteInputs): Anecdote[] {
-  const favorites = favoritesOf(inputs)
-  if (favorites.length < 2) return []
-  const values = totals(favorites, weekPeriod(inputs.today))
+  const towns = yourTowns(inputs)
+  if (towns.length < 2) return []
+  const values = totals(towns, weekPeriod(inputs.today))
   const top = values && uniqueExtreme(values, 1)
   if (!values || top === null || values[top] < RAIN_MM) return []
-  return [
-    anecdote(
-      'favorites-wettest-week',
-      sentence(
-        strong(placeName(favorites[top].place)),
+  const segments = towns[top].home
+    ? sentence(
+        'C’est ',
+        strong('chez vous'),
+        ' qu’il a le plus plu parmi vos villes ces 7 derniers jours : ',
+        strong(mm(values[top])),
+        ' (estimation).',
+      )
+    : sentence(
+        strong(placeName(towns[top].place)),
         ' a été la plus arrosée de vos villes ces 7 derniers jours : ',
         strong(mm(values[top])),
         '.',
-      ),
-    ),
-  ]
+      )
+  return [anecdote('favorites-wettest-week', segments)]
 }
 
 /** 2. How many times more it rained in the wettest favourite than in the driest, this month. */
 export function favoritesRatioMonth(inputs: AnecdoteInputs): Anecdote[] {
-  const favorites = favoritesOf(inputs)
+  const towns = yourTowns(inputs)
   const period = monthPeriod(inputs.today, MIN_MONTH_DAYS)
-  if (favorites.length < 2 || !period) return []
-  const values = totals(favorites, period)
+  if (towns.length < 2 || !period) return []
+  const values = totals(towns, period)
   if (!values) return []
   const wettest = uniqueExtreme(values, 1)
   const driest = uniqueExtreme(values, -1)
@@ -190,7 +215,9 @@ export function favoritesRatioMonth(inputs: AnecdoteInputs): Anecdote[] {
       sentence(
         'Ce mois-ci, il est tombé ',
         strong(`${formatAmount(ratio)} fois plus`),
-        ` de pluie ${atPlace(favorites[wettest].place)} ${thanAt(favorites[driest].place)}.`,
+        ` de pluie ${where(towns[wettest])} ${thanWhere(towns[driest])}`,
+        // Home's figure here is Open-Meteo's, not the gauge's: say so.
+        towns[wettest].home || towns[driest].home ? ' (estimation).' : '.',
       ),
     ),
   ]
@@ -198,14 +225,16 @@ export function favoritesRatioMonth(inputs: AnecdoteInputs): Anecdote[] {
 
 /** 3. In how many favourites it rained yesterday. */
 export function favoritesRainedYesterday(inputs: AnecdoteInputs): Anecdote[] {
-  const favorites = favoritesOf(inputs)
-  if (favorites.length < 2) return []
+  const towns = yourTowns(inputs)
+  if (towns.length < 2) return []
   const yesterday = yesterdayOf(inputs.today)
-  const values = favorites.map((f) => rainOn(f.rain, yesterday))
+  // At home, the gauge when yesterday was read: she knows what fell there.
+  const read = inputs.gauge.days.get(yesterday)?.amountMm ?? null
+  const values = towns.map((f) => (f.home && read !== null ? read : rainOn(f.rain, yesterday)))
   if (values.some((v) => v === null)) return []
   const threshold = inputs.gauge.thresholdMm
   const rainy = (values as number[]).filter((v) => v >= threshold).length
-  const n = favorites.length
+  const n = towns.length
   let segments: Segment[]
   if (rainy === n) {
     segments = sentence('Hier, il a plu dans ', strong(`toutes vos villes`), '.')
