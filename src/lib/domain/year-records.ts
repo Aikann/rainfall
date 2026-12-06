@@ -58,3 +58,25 @@ export function yearRecords(totals: readonly YearTotal[]): YearRecords | null {
   }
   return { wettest, driest }
 }
+
+/** Years in the recent average. */
+export const AVERAGE_YEARS = 10
+
+export type YearAverage = { from: number; to: number; averageMm: number }
+
+/**
+ * The average yearly rain over the last `AVERAGE_YEARS` complete years (the
+ * newest year known and the nine before it), rounded to the millimetre;
+ * `null` unless all of them are known.
+ */
+export function recentAverage(totals: readonly YearTotal[]): YearAverage | null {
+  if (totals.length === 0) return null
+  const to = Math.max(...totals.map((t) => t.year))
+  const from = to - AVERAGE_YEARS + 1
+  const recent = totals.filter((t) => t.year >= from && t.year <= to)
+  // Each of the ten years, once.
+  if (recent.length !== AVERAGE_YEARS || new Set(recent.map((t) => t.year)).size !== AVERAGE_YEARS)
+    return null
+  const sum = recent.reduce((total, t) => total + t.totalMm, 0)
+  return { from, to, averageMm: Math.round(sum / AVERAGE_YEARS) }
+}

@@ -178,6 +178,8 @@ test('a town opens on its forecast and can leave the favourites', async ({ page 
   const records = page.getByTestId('year-records')
   await expect(records).toContainText(/Année la plus pluvieuse\s*2023\s*·[\s,]*1\s460 mm/)
   await expect(records).toContainText(/Année la moins pluvieuse\s*1953\s*·[\s,]*365 mm/)
+  // 2016–2025: 730 mm a year, 732 in leap years, 1 460 in 2023.
+  await expect(records).toContainText(/Moyenne par an\s*2016–2025\s*de 2016 à 2025\s*·[\s,]*804 mm/)
   await expect(
     page.getByText('D’après les archives Open-Meteo (depuis 1940), hors année en cours.'),
   ).toBeVisible()

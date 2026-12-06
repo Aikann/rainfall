@@ -8,6 +8,7 @@
     dayKeyOf,
     samePlace,
     withPlace,
+    recentAverage,
     yearRecords,
     type Place,
   } from '../../lib/domain'
@@ -70,14 +71,34 @@
   // Read only on this page: the archive is fetched when a town opens, never from the list.
   let records = $derived(placeRecords(place))
   let extremes = $derived(yearRecords(records.years))
-  let recordRows = $derived(
-    extremes
+  let average = $derived(recentAverage(records.years))
+  let recordRows = $derived([
+    ...(extremes
       ? [
-          { label: 'Année la plus pluvieuse', total: extremes.wettest },
-          { label: 'Année la moins pluvieuse', total: extremes.driest },
+          {
+            label: 'Année la plus pluvieuse',
+            when: String(extremes.wettest.year),
+            mm: extremes.wettest.totalMm,
+          },
+          {
+            label: 'Année la moins pluvieuse',
+            when: String(extremes.driest.year),
+            mm: extremes.driest.totalMm,
+          },
         ]
-      : [],
-  )
+      : []),
+    ...(average
+      ? [
+          {
+            label: 'Moyenne par an',
+            when: `${average.from}–${average.to}`,
+            // VoiceOver may read the dash as « tiret »: said in words instead.
+            spoken: `de ${average.from} à ${average.to}`,
+            mm: average.averageMm,
+          },
+        ]
+      : []),
+  ])
 
   // The user's gauge against this town, day by day on the days read, from 1 January
   // to yesterday (the town's today is not over; on 1 January, that is last year).
@@ -218,10 +239,15 @@
           <div>
             <dt>{row.label}</dt>
             <dd>
-              <strong>{row.total.year}</strong>
+              {#if 'spoken' in row}
+                <strong aria-hidden="true">{row.when}</strong>
+                <span class="visually-hidden">{row.spoken}</span>
+              {:else}
+                <strong>{row.when}</strong>
+              {/if}
               <span aria-hidden="true">·</span>
               <span class="visually-hidden">,</span>
-              <strong>{formatAmount(row.total.totalMm)} mm</strong>
+              <strong>{formatAmount(row.mm)} mm</strong>
             </dd>
           </div>
         {/each}
@@ -420,7 +446,8 @@
 
   /* About the room the two years take: the card does not grow when they come. */
   .records-pending {
-    min-height: 5.5rem;
+    /* About the three rows, so nothing jumps when they arrive. */
+    min-height: 8.5rem;
   }
 
   .records {
@@ -439,5 +466,10 @@
     margin: 0;
     font-size: var(--text-title-sm);
     line-height: 1.25;
+  }
+
+  /* « 2016–2025 » and « 1 460 mm » never break in the middle. */
+  .records dd strong {
+    white-space: nowrap;
   }
 </style>
