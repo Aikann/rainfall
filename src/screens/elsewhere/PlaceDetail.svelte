@@ -3,7 +3,14 @@
   import { app, notify, updateSettings } from '../../lib/app-store.svelte'
   import BarChart from '../../lib/charts/BarChart.svelte'
   import { clock } from '../../lib/clock.svelte'
-  import { addDays, dayKeyOf, samePlace, withPlace, type Place } from '../../lib/domain'
+  import {
+    addDays,
+    dayKeyOf,
+    samePlace,
+    withPlace,
+    yearRecords,
+    type Place,
+  } from '../../lib/domain'
   import {
     compareHome,
     detailRange,
@@ -25,6 +32,7 @@
   import Card from '../../lib/ui/Card.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
   import { placeRain } from '../../lib/weather/rain.svelte'
+  import { placeRecords } from '../../lib/weather/records.svelte'
   import StatTile from '../history/StatTile.svelte'
   import EstimatesFootnote from './EstimatesFootnote.svelte'
   import StarButton from './StarButton.svelte'
@@ -58,6 +66,18 @@
   )
   let monthTotal = $derived(monthToDate(rain, yesterday))
   let yearTotal = $derived(yearToDate(rain, yesterday))
+
+  // Read only on this page: the archive is fetched when a town opens, never from the list.
+  let records = $derived(placeRecords(place))
+  let extremes = $derived(yearRecords(records.years))
+  let recordRows = $derived(
+    extremes
+      ? [
+          { label: 'Année la plus pluvieuse', total: extremes.wettest },
+          { label: 'Année la moins pluvieuse', total: extremes.driest },
+        ]
+      : [],
+  )
 
   // The user's gauge against this town, day by day on the days read, from 1 January
   // to yesterday (the town's today is not over; on 1 January, that is last year).
@@ -181,6 +201,32 @@
       detail="jusqu’à hier"
     />
   </div>
+
+  <Card as="section" labelledby="records-title" padding="compact">
+    <h2 id="records-title">Depuis 1940</h2>
+    {#if records.status === 'loading'}
+      <p class="muted records-pending">Chargement des archives…</p>
+    {:else if records.status === 'error'}
+      <p class="muted">{describeWeatherError(records.error ?? 'server')}</p>
+    {:else if extremes}
+      <dl class="records" data-testid="year-records">
+        {#each recordRows as row (row.label)}
+          <div>
+            <dt>{row.label}</dt>
+            <dd>
+              <strong>{row.total.year}</strong>
+              <span aria-hidden="true">·</span>
+              <span class="visually-hidden">,</span>
+              <strong>{formatAmount(row.total.totalMm)} mm</strong>
+            </dd>
+          </div>
+        {/each}
+      </dl>
+    {:else}
+      <p class="muted">Pas d’archives pour cette ville.</p>
+    {/if}
+    <p class="note">D’après les archives Open-Meteo (depuis 1940), hors année en cours.</p>
+  </Card>
 
   {#if comparison}
     <Card as="section" labelledby="home-comparison-title" padding="compact">
@@ -366,5 +412,28 @@
 
   .comparison {
     font-size: var(--text-base);
+  }
+
+  /* About the room the two years take: the card does not grow when they come. */
+  .records-pending {
+    min-height: 5.5rem;
+  }
+
+  .records {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+  }
+
+  .records dt {
+    font-size: var(--text-secondary);
+    color: var(--color-text-muted);
+  }
+
+  .records dd {
+    margin: 0;
+    font-size: var(--text-title-sm);
+    line-height: 1.25;
   }
 </style>
