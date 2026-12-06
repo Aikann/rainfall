@@ -631,7 +631,7 @@ describe('comparisons', () => {
     const rs = readings('2026-01-21', Array(days.length).fill(3))
     // 20 days of 338 not read (6 %): still well covered.
     expect(texts(yearHeight(inputs({ readings: rs })))).toEqual([
-      'Si toute la pluie de vos jours relevés cette année restait sur place, vous auriez de l’eau jusqu’aux genoux (95 cm).',
+      'Si toute la pluie relevée cette année restait sur place, vous auriez de l’eau jusqu’aux genoux (95 cm).',
     ])
   })
 
@@ -856,7 +856,7 @@ describe('a tap on the mascot', () => {
     expect(currentAnecdote(POOL, tap.history, TODAY).anecdote).toEqual(tap.anecdote)
   })
 
-  it('goes through every anecdote, then keeps the last one (no repeat within 3 days)', () => {
+  it('goes through every anecdote, then comes back to the one seen longest ago', () => {
     let s = currentAnecdote(POOL, [], TODAY)
     const ids = [s.anecdote!.id]
     for (let i = 0; i < POOL.length; i++) {
@@ -864,8 +864,9 @@ describe('a tap on the mascot', () => {
       ids.push(s.anecdote!.id)
     }
     expect(new Set(ids.slice(0, POOL.length)).size).toBe(POOL.length)
-    expect(ids[POOL.length]).toBe(ids[POOL.length - 1])
-    expect(s.changed).toBe(false)
+    // A tap always shows something else: the first one comes back.
+    expect(ids[POOL.length]).toBe(ids[0])
+    expect(s.changed).toBe(true)
   })
 
   it('may come back to one seen more than 3 days ago', () => {
@@ -874,7 +875,10 @@ describe('a tap on the mascot', () => {
     const recent: HistoryEntry = { day: addDays(TODAY, -3), kind: b.kind, id: b.id, daily: true }
     const today: HistoryEntry = { day: TODAY, kind: a.kind, id: a.id, daily: true }
     expect(nextAnecdote([a, b], [old, today], TODAY, a).anecdote).toEqual(b)
-    expect(nextAnecdote([a, b], [recent, today], TODAY, a).anecdote).toEqual(a)
+    // Seen 3 days ago: still shown on a tap (something else rather than nothing).
+    expect(nextAnecdote([a, b], [recent, today], TODAY, a).anecdote).toEqual(b)
+    // With no other sentence at all, the current one stays.
+    expect(nextAnecdote([a], [today], TODAY, a)).toMatchObject({ anecdote: a, changed: false })
   })
 
   it('keeps the only anecdote there is', () => {

@@ -207,7 +207,11 @@
     {#if records.status === 'loading'}
       <p class="muted records-pending">Chargement des archives…</p>
     {:else if records.status === 'error'}
-      <p class="muted">{describeWeatherError(records.error ?? 'server')}</p>
+      <p class="muted">
+        {records.error === 'offline'
+          ? 'Hors connexion : les archives s’afficheront au retour du réseau.'
+          : 'Archives indisponibles pour le moment.'}
+      </p>
     {:else if extremes}
       <dl class="records" data-testid="year-records">
         {#each recordRows as row (row.label)}

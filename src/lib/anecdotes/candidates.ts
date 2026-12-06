@@ -559,9 +559,7 @@ export function yearHeight(inputs: AnecdoteInputs): Anecdote[] {
   const landmark = landmarkOf(total)
   if (!landmark) return []
   const rain =
-    read.length === days.length
-      ? 'toute la pluie de l’année'
-      : 'toute la pluie de vos jours relevés cette année'
+    read.length === days.length ? 'toute la pluie de l’année' : 'toute la pluie relevée cette année'
   return [
     comparison(
       'wettest-day',

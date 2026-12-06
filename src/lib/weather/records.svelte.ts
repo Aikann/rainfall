@@ -92,6 +92,8 @@ export function placeRecords(place: Place): PlaceRecords {
  */
 function upToDate(known: Stored | undefined, lastYear: number, today: DayKey): boolean {
   if (!known || known.through < lastYear) return false
+  // Past mid-January, a year still incomplete in the archive stays out: not asked daily all year.
+  if (today > `${lastYear + 1}-01-15`) return true
   return known.years.some((y) => y.year === lastYear) || known.fetchedOn === today
 }
 

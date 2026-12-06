@@ -10,7 +10,14 @@ import { addDays, type DayKey } from '../domain'
 import type { Anecdote, AnecdoteKind } from './candidates'
 
 /** One anecdote shown; `daily` for the anecdote of the day (not a tap). */
-export type HistoryEntry = { day: DayKey; kind: AnecdoteKind; id: string; daily?: boolean }
+export type HistoryEntry = {
+  day: DayKey
+  kind: AnecdoteKind
+  id: string
+  daily?: boolean
+  /** Said as a concrete comparison (glasses, bathtubs…). */
+  comparison?: boolean
+}
 
 /** An anecdote seen within this many days is told again only when nothing new is left. */
 export const HISTORY_DAYS = 7
@@ -119,11 +126,14 @@ export function currentAnecdote(
   if (shown) {
     const same = all.find((c) => c.id === shown.id)
     if (same) return { anecdote: same, history: kept, changed: false }
-    // Its figures changed during the day (a new reading…): the same kind, updated.
-    const updated = candidates.filter((c) => c.kind === shown.kind)
+    // Its figures changed during the day (a new reading…): the same kind, updated,
+    // said the same way (a plain sentence does not turn into a comparison).
+    const sameKind = candidates.filter((c) => c.kind === shown.kind)
+    const sameWay = sameKind.filter((c) => !!c.comparison === !!shown.comparison)
+    const updated = sameWay.length > 0 ? sameWay : sameKind
     if (updated.length > 0) {
       const anecdote = choose(updated, today)
-      const entry = { ...shown, id: anecdote.id }
+      const entry = { ...shown, id: anecdote.id, comparison: anecdote.comparison }
       return {
         anecdote,
         history: kept.map((e) => (e === shown ? entry : e)),
@@ -137,7 +147,16 @@ export function currentAnecdote(
   if (!anecdote) return { anecdote: null, history: kept, changed: false }
   return {
     anecdote,
-    history: [...kept, { day: today, kind: anecdote.kind, id: anecdote.id, daily: true }],
+    history: [
+      ...kept,
+      {
+        day: today,
+        kind: anecdote.kind,
+        id: anecdote.id,
+        daily: true,
+        comparison: anecdote.comparison,
+      },
+    ],
     changed: true,
   }
 }
@@ -145,7 +164,10 @@ export function currentAnecdote(
 /**
  * Another anecdote, after a tap on the mascot, by the same rules as the
  * anecdote of the day, avoiding the current kind rather than yesterday's.
- * With nothing else to tell, the current one stays.
+ * A tap must always show something else when there is anything else: when
+ * all was seen lately, the one seen longest ago comes back (the 3-day rule
+ * is for the anecdote of the day, not for a tap). Only with no other
+ * sentence at all does the current one stay.
  */
 export function nextAnecdote(
   all: readonly Anecdote[],
@@ -156,11 +178,31 @@ export function nextAnecdote(
   const kept = pruneHistory(history, today)
   const others = todaysCandidates(all, today).filter((c) => c.id !== current.id)
   const seed = `${today}#${kept.filter((e) => e.day === today).length}`
-  const anecdote = prefer(others, kept, today, seed, current.kind)
+  const anecdote = prefer(others, kept, today, seed, current.kind) ?? seenLongestAgo(others, kept)
   if (!anecdote) return { anecdote: current, history: kept, changed: false }
   return {
     anecdote,
-    history: [...kept, { day: today, kind: anecdote.kind, id: anecdote.id }],
+    history: [
+      ...kept,
+      { day: today, kind: anecdote.kind, id: anecdote.id, comparison: anecdote.comparison },
+    ],
     changed: true,
   }
+}
+
+/** The candidate whose last showing is the oldest (history is in order); never seen first. */
+function seenLongestAgo(
+  candidates: readonly Anecdote[],
+  history: readonly HistoryEntry[],
+): Anecdote | null {
+  let best: Anecdote | null = null
+  let bestAt = Infinity
+  for (const c of candidates) {
+    const at = history.findLastIndex((e) => e.id === c.id)
+    if (at < bestAt) {
+      best = c
+      bestAt = at
+    }
+  }
+  return best
 }
