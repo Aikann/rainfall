@@ -49,7 +49,7 @@ function rain(from: string, to: string, mm: number, extra: Record<string, number
 
 /** A year of estimates up to tomorrow + forecast. */
 const yearOf = (mm: number, extra: Record<string, number> = {}) =>
-  rain('2026-01-01', '2026-12-10', mm, extra)
+  rain('2026-01-01', '2026-12-31', mm, extra)
 
 /** Daily readings at 8 am from `first`, one amount a day. */
 function readings(first: string, amounts: number[]): Reading[] {
@@ -80,7 +80,11 @@ const texts = (list: Anecdote[]) => list.map((a) => plainText(a.segments))
 describe('sentences', () => {
   it('merge plain text and keep bold segments apart', () => {
     const s = sentence('Il a plu ', strong('3 mm'), ' à ', 'Brest', '.')
-    expect(s).toEqual([{ text: 'Il a plu ' }, { text: '3 mm', strong: true }, { text: ' à Brest.' }])
+    expect(s).toEqual([
+      { text: 'Il a plu ' },
+      { text: '3 mm', strong: true },
+      { text: ' à Brest.' },
+    ])
     expect(plainText(s)).toBe('Il a plu 3 mm à Brest.')
   })
 
@@ -98,7 +102,9 @@ describe('favourites', () => {
 
   it('1. names the wettest favourite of the last 7 days', () => {
     const list = favoritesWettestWeek(inputs({ favorites: [week(brest, 3), week(lyon, 1)] }))
-    expect(texts(list)).toEqual(['Brest a été la plus arrosée de vos villes ces 7 derniers jours : 21 mm.'])
+    expect(texts(list)).toEqual([
+      'Brest a été la plus arrosée de vos villes ces 7 derniers jours : 21 mm.',
+    ])
   })
 
   it('1. says nothing with a missing day, a tie, one town or a dry week', () => {
@@ -117,31 +123,40 @@ describe('favourites', () => {
     // Not on the first days of the month.
     expect(favoritesRatioMonth(inputs({ favorites }))).toEqual([])
     const later = '2026-12-20'
-    const longer = (place: Place, mm: number) => ({ place, rain: rain('2026-12-01', '2026-12-19', mm) })
+    const longer = (place: Place, mm: number) => ({
+      place,
+      rain: rain('2026-12-01', '2026-12-19', mm),
+    })
     const list = favoritesRatioMonth(
       inputs({ today: later, favorites: [longer(brest, 6), longer(lyon, 2.5), longer(nice, 2)] }),
     )
-    expect(texts(list)).toEqual(['Ce mois-ci, il est tombé 3 fois plus de pluie à Brest qu’à Nice.'])
+    expect(texts(list)).toEqual([
+      'Ce mois-ci, il est tombé 3 fois plus de pluie à Brest qu’à Nice.',
+    ])
     // Too close to tell.
     expect(
-      favoritesRatioMonth(inputs({ today: later, favorites: [longer(brest, 2.5), longer(nice, 2)] })),
+      favoritesRatioMonth(
+        inputs({ today: later, favorites: [longer(brest, 2.5), longer(nice, 2)] }),
+      ),
     ).toEqual([])
   })
 
   it('3. counts the favourites where it rained yesterday', () => {
     const y = (place: Place, mm: number) => ({ place, rain: { [YESTERDAY]: mm } })
-    expect(texts(favoritesRainedYesterday(inputs({ favorites: [y(brest, 4), y(lyon, 0), y(nice, 1)] })))).toEqual(
-      ['Hier, il a plu dans 2 de vos 3 villes.'],
-    )
-    expect(texts(favoritesRainedYesterday(inputs({ favorites: [y(brest, 4), y(lyon, 2)] })))).toEqual([
-      'Hier, il a plu dans toutes vos villes.',
-    ])
-    expect(texts(favoritesRainedYesterday(inputs({ favorites: [y(brest, 0), y(lyon, 0.1)] })))).toEqual([
-      'Hier, temps sec dans toutes vos villes.',
-    ])
+    expect(
+      texts(favoritesRainedYesterday(inputs({ favorites: [y(brest, 4), y(lyon, 0), y(nice, 1)] }))),
+    ).toEqual(['Hier, il a plu dans 2 de vos 3 villes.'])
+    expect(
+      texts(favoritesRainedYesterday(inputs({ favorites: [y(brest, 4), y(lyon, 2)] }))),
+    ).toEqual(['Hier, il a plu dans toutes vos villes.'])
+    expect(
+      texts(favoritesRainedYesterday(inputs({ favorites: [y(brest, 0), y(lyon, 0.1)] }))),
+    ).toEqual(['Hier, temps sec dans toutes vos villes.'])
     // A little rain but no rainy day: not « sec », not « il a plu ».
     expect(favoritesRainedYesterday(inputs({ favorites: [y(brest, 0.5), y(lyon, 0)] }))).toEqual([])
-    expect(favoritesRainedYesterday(inputs({ favorites: [y(brest, 4), { place: lyon, rain: {} }] }))).toEqual([])
+    expect(
+      favoritesRainedYesterday(inputs({ favorites: [y(brest, 4), { place: lyon, rain: {} }] })),
+    ).toEqual([])
   })
 })
 
@@ -164,7 +179,9 @@ describe('home against the favourites', () => {
 
   it('4. says « sur vos jours relevés » when some days were not read', () => {
     const rs = readEveryDay(2).filter((r) => !r.start.startsWith('2026-03'))
-    const list = homeVsFavoriteYear(inputs({ readings: rs, favorites: [{ place: brest, rain: yearOf(1) }] }))
+    const list = homeVsFavoriteYear(
+      inputs({ readings: rs, favorites: [{ place: brest, rain: yearOf(1) }] }),
+    )
     expect(texts(list)).toEqual([
       'Sur vos jours relevés cette année, il est tombé 2 fois moins d’eau à Brest que chez vous.',
     ])
@@ -173,7 +190,9 @@ describe('home against the favourites', () => {
   it('4. needs the whole year of the town, and skips the home town', () => {
     const partial = rain('2026-06-01', '2026-12-10', 2)
     expect(
-      homeVsFavoriteYear(inputs({ readings: readEveryDay(1), favorites: [{ place: brest, rain: partial }] })),
+      homeVsFavoriteYear(
+        inputs({ readings: readEveryDay(1), favorites: [{ place: brest, rain: partial }] }),
+      ),
     ).toEqual([])
     expect(
       homeVsFavoriteYear(
@@ -189,7 +208,11 @@ describe('home against the favourites', () => {
   it('4. says nothing on 1 January (the year has just begun)', () => {
     expect(
       homeVsFavoriteYear(
-        inputs({ today: '2027-01-01', readings: readEveryDay(1), favorites: [{ place: brest, rain: yearOf(2) }] }),
+        inputs({
+          today: '2027-01-01',
+          readings: readEveryDay(1),
+          favorites: [{ place: brest, rain: yearOf(2) }],
+        }),
       ),
     ).toEqual([])
   })
@@ -197,37 +220,62 @@ describe('home against the favourites', () => {
   it('5. home is the wettest or the driest of the favourites this month', () => {
     const today = '2026-12-20'
     const rs = readings('2026-12-01', Array(19).fill(3))
-    const month = (place: Place, mm: number) => ({ place, rain: rain('2026-12-01', '2026-12-19', mm) })
+    const month = (place: Place, mm: number) => ({
+      place,
+      rain: rain('2026-12-01', '2026-12-19', mm),
+    })
     expect(
-      texts(homeRankFavoritesMonth(inputs({ today, readings: rs, favorites: [month(brest, 2), month(lyon, 1)] }))),
+      texts(
+        homeRankFavoritesMonth(
+          inputs({ today, readings: rs, favorites: [month(brest, 2), month(lyon, 1)] }),
+        ),
+      ),
     ).toEqual(['Ce mois-ci, c’est chez vous qu’il a le plus plu, devant toutes vos villes.'])
     expect(
-      texts(homeRankFavoritesMonth(inputs({ today, readings: rs, favorites: [month(brest, 4), month(lyon, 5)] }))),
+      texts(
+        homeRankFavoritesMonth(
+          inputs({ today, readings: rs, favorites: [month(brest, 4), month(lyon, 5)] }),
+        ),
+      ),
     ).toEqual(['Ce mois-ci, c’est chez vous qu’il a le moins plu, parmi toutes vos villes.'])
     expect(
-      homeRankFavoritesMonth(inputs({ today, readings: rs, favorites: [month(brest, 4), month(lyon, 1)] })),
+      homeRankFavoritesMonth(
+        inputs({ today, readings: rs, favorites: [month(brest, 4), month(lyon, 1)] }),
+      ),
     ).toEqual([])
     // Fewer than 7 days read.
     expect(
       homeRankFavoritesMonth(
-        inputs({ today, readings: readings('2026-12-01', [3, 3]), favorites: [month(brest, 2), month(lyon, 1)] }),
+        inputs({
+          today,
+          readings: readings('2026-12-01', [3, 3]),
+          favorites: [month(brest, 2), month(lyon, 1)],
+        }),
       ),
     ).toEqual([])
   })
 
   it('6. yesterday at home against a favourite, only when yesterday was read', () => {
-    const rs = readings('2026-12-01', [0, 0, 4.5])
+    const rs = readings('2026-12-01', [0, 0, 0, 4.5])
     const y = (place: Place, mm: number) => ({ place, rain: { [YESTERDAY]: mm } })
-    expect(texts(homeVsFavoriteYesterday(inputs({ readings: rs, favorites: [y(brest, 12), y(lyon, 0)] })))).toEqual([
+    expect(
+      texts(
+        homeVsFavoriteYesterday(inputs({ readings: rs, favorites: [y(brest, 12), y(lyon, 0)] })),
+      ),
+    ).toEqual([
       'Hier, 4,5 mm chez vous, et 12 mm à Brest.',
       'Hier, 4,5 mm chez vous, mais temps sec à Lyon.',
     ])
-    const dry = readings('2026-12-01', [0, 0, 0])
-    expect(texts(homeVsFavoriteYesterday(inputs({ readings: dry, favorites: [y(brest, 12), y(lyon, 0)] })))).toEqual([
-      'Hier, pas une goutte chez vous, mais 12 mm à Brest.',
-    ])
-    const notRead = readings('2026-12-01', [0, 0])
-    expect(homeVsFavoriteYesterday(inputs({ readings: notRead, favorites: [y(brest, 12)] }))).toEqual([])
+    const dry = readings('2026-12-01', [0, 0, 0, 0])
+    expect(
+      texts(
+        homeVsFavoriteYesterday(inputs({ readings: dry, favorites: [y(brest, 12), y(lyon, 0)] })),
+      ),
+    ).toEqual(['Hier, pas une goutte chez vous, mais 12 mm à Brest.'])
+    const notRead = readings('2026-12-01', [0, 0, 0])
+    expect(
+      homeVsFavoriteYesterday(inputs({ readings: notRead, favorites: [y(brest, 12)] })),
+    ).toEqual([])
   })
 })
 
@@ -242,16 +290,16 @@ describe('reference towns', () => {
   }
 
   it('7. names the wettest town yesterday, these 7 days and this year', () => {
-    const list = franceWettest(inputs({ france: france({ 7: yearOf(1, { [YESTERDAY]: 18 }) }) }))
+    const list = franceWettest(inputs({ france: france({ 7: yearOf(5, { [YESTERDAY]: 18 }) }) }))
     expect(texts(list)).toEqual([
       'Parmi 40 grandes villes de France, c’est à Ville 7 qu’il a le plus plu hier : 18 mm.',
-      'Parmi 40 grandes villes de France, c’est à Ville 7 qu’il a le plus plu ces 7 derniers jours : 24 mm.',
-      'Parmi 40 grandes villes de France, c’est à Ville 39 qu’il a le plus plu cette année : 1 314,6 mm.',
+      'Parmi 40 grandes villes de France, c’est à Ville 7 qu’il a le plus plu ces 7 derniers jours : 48 mm.',
+      'Parmi 40 grandes villes de France, c’est à Ville 7 qu’il a le plus plu cette année : 1\u202f703 mm.',
     ])
   })
 
   it('7. says nothing while a town misses a day', () => {
-    const list = franceWettest(inputs({ france: france({ 3: rain('2026-12-01', YESTERDAY, 50) }) }))
+    const list = franceWettest(inputs({ france: france({ 3: rain('2026-11-20', YESTERDAY, 50) }) }))
     // The year of town 3 is unknown: only yesterday and the week are certain.
     expect(list.map((a) => a.id)).toHaveLength(2)
     expect(texts(list)[0]).toContain('Ville 3')
@@ -289,7 +337,7 @@ describe('gauge only', () => {
   it('10. tells the current dry streak, as the record of the year', () => {
     const rs = readEveryDay((d) => (d >= '2026-11-20' ? 0 : d.endsWith('5') ? 3 : 0))
     expect(texts(dryStreak(inputs({ readings: rs })))).toEqual([
-      'Ici, c’est la sécheresse : 15 jours sans pluie d’affilée, votre record de l’année.',
+      'Ici, c’est la sécheresse : 19 jours sans pluie d’affilée, votre record de l’année.',
     ])
   })
 
@@ -305,7 +353,10 @@ describe('gauge only', () => {
 
   it('10. a day without reading breaks the streak', () => {
     const rs = readEveryDay(0).filter((r) => !r.start.startsWith('2026-12-01'))
-    expect(texts(dryStreak(inputs({ readings: rs })))[0]).toContain('3 jours')
+    // Only 3 dry days since: too short to tell; the record stays.
+    expect(texts(dryStreak(inputs({ readings: rs })))).toEqual([
+      'Votre plus longue série sans pluie cette année : 334 jours d’affilée, jusqu’au 30 novembre.',
+    ])
   })
 
   it('11. tells the wettest day read this year', () => {
@@ -332,9 +383,16 @@ describe('gauge only', () => {
   })
 
   it('14. compares the rainy days with the whole same month last year', () => {
-    const lastYear = readings('2025-12-01', Array.from({ length: 31 }, (_, i) => (i < 9 ? 5 : 0)))
+    const lastYear = readings(
+      '2025-12-01',
+      Array.from({ length: 31 }, (_, i) => (i < 9 ? 5 : 0)),
+    )
     const now = (amounts: number[]) =>
-      texts(rainyDaysVsLastYear(inputs({ readings: [...lastYear, ...readings('2026-12-01', amounts)] })))
+      texts(
+        rainyDaysVsLastYear(
+          inputs({ readings: [...lastYear, ...readings('2026-12-01', amounts)] }),
+        ),
+      )
     expect(now([2, 0, 3, 0])).toEqual([
       '2 jours de pluie ce mois-ci pour l’instant, contre 9 sur tout décembre 2025.',
     ])
@@ -345,14 +403,23 @@ describe('gauge only', () => {
     expect(now([2, 0, 3])).toEqual([])
     // Last year's month not fully read.
     expect(
-      rainyDaysVsLastYear(inputs({ readings: [...lastYear.slice(1), ...readings('2026-12-01', [2, 0, 3, 0])] })),
+      rainyDaysVsLastYear(
+        inputs({ readings: [...lastYear.slice(1), ...readings('2026-12-01', [2, 0, 3, 0])] }),
+      ),
     ).toEqual([])
   })
 
   it('14. says when this month already beats last year', () => {
-    const lastYear = readings('2025-12-01', Array.from({ length: 31 }, (_, i) => (i < 2 ? 5 : 0)))
+    const lastYear = readings(
+      '2025-12-01',
+      Array.from({ length: 31 }, (_, i) => (i < 2 ? 5 : 0)),
+    )
     expect(
-      texts(rainyDaysVsLastYear(inputs({ readings: [...lastYear, ...readings('2026-12-01', [2, 2, 3, 0])] }))),
+      texts(
+        rainyDaysVsLastYear(
+          inputs({ readings: [...lastYear, ...readings('2026-12-01', [2, 2, 3, 0])] }),
+        ),
+      ),
     ).toEqual(['Déjà 3 jours de pluie ce mois-ci : plus que sur tout décembre 2025 (2).'])
   })
 })
@@ -365,7 +432,9 @@ describe('forecast and estimate', () => {
 
   it('15. tells when the next rain is expected at home', () => {
     const say = (amounts: number[]) => texts(nextRain(inputs({ home: forecast(amounts) })))
-    expect(say([0, 0, 0.5, 0, 4, 0])).toEqual(['Psst… pas de pluie prévue chez vous avant mercredi.'])
+    expect(say([0, 0, 0.5, 0, 4, 0])).toEqual([
+      'Psst… pas de pluie prévue chez vous avant mercredi.',
+    ])
     expect(say([0, 8, 0, 0, 0, 0])).toEqual(['Environ 8 mm de pluie prévus demain chez vous.'])
     expect(say([6, 0, 0, 0, 0, 0])).toEqual([
       'Sortez le parapluie : environ 6 mm prévus aujourd’hui chez vous.',
@@ -380,23 +449,27 @@ describe('forecast and estimate', () => {
 
   it('16. compares the gauge with Open-Meteo this month (7 days at least)', () => {
     const today = '2026-12-20'
-    const rs = readings('2026-12-01', Array(19).fill(1.08))
-    const estimate = { place: home, rain: rain('2026-12-01', '2026-12-25', 1) }
+    const rs = readings('2026-12-01', Array(19).fill(2.7))
+    const estimate = { place: home, rain: rain('2026-12-01', '2026-12-25', 2.5) }
     expect(texts(gaugeVsEstimate(inputs({ today, readings: rs, home: estimate })))).toEqual([
       'Ce mois-ci, votre pluviomètre a mesuré 8 % de plus qu’Open-Meteo.',
     ])
-    const close = readings('2026-12-01', Array(19).fill(1.01))
+    const close = readings('2026-12-01', Array(19).fill(2.5))
     expect(texts(gaugeVsEstimate(inputs({ today, readings: close, home: estimate })))).toEqual([
       'Ce mois-ci, votre pluviomètre a mesuré à peu près autant qu’Open-Meteo.',
     ])
     // Only 4 days read this month.
-    expect(gaugeVsEstimate(inputs({ readings: readings('2026-12-01', [1, 1, 1, 1]), home: estimate }))).toEqual([])
+    expect(
+      gaugeVsEstimate(inputs({ readings: readings('2026-12-01', [1, 1, 1, 1]), home: estimate })),
+    ).toEqual([])
   })
 })
 
 describe('offline', () => {
   it('only the gauge speaks without estimates', () => {
-    const rs = readEveryDay((d) => (d === '2026-10-14' ? 32 : d >= '2026-11-25' ? 0 : 2))
+    const rs = readEveryDay((d) =>
+      d === '2026-10-14' ? 32 : d === '2026-12-01' ? 5 : d >= '2026-11-20' ? 0 : 2,
+    )
     const kinds = new Set(collectAnecdotes(inputs({ readings: rs })).map((a) => a.kind))
     expect([...kinds].sort()).toEqual(['dry-streak', 'litres-month', 'wettest-day'].sort())
   })
@@ -497,8 +570,9 @@ describe('choosing the anecdote of the day', () => {
   })
 
   it('picks the kind first, so a town-by-town kind is not told more often', () => {
-    const picks = Array.from({ length: 200 }, (_, i) =>
-      currentAnecdote(POOL, [], addDays('2026-01-01', i)).anecdote!.kind,
+    const picks = Array.from(
+      { length: 200 },
+      (_, i) => currentAnecdote(POOL, [], addDays('2026-01-01', i)).anecdote!.kind,
     )
     const france = picks.filter((k) => k === 'france-wettest').length
     expect(france).toBeLessThan(200 * 0.35)
