@@ -8,6 +8,7 @@
   import ListRow from '../lib/ui/ListRow.svelte'
   import PageHeader from '../lib/ui/PageHeader.svelte'
   import SegmentedControl from '../lib/ui/SegmentedControl.svelte'
+  import Switch from '../lib/ui/Switch.svelte'
   import BackupStatus from '../lib/backup/BackupStatus.svelte'
   import Icon from '../lib/ui/Icon.svelte'
   import { placeName } from '../lib/elsewhere'
@@ -85,6 +86,14 @@
       value={app.settings.textSize}
       onchange={(textSize) => updateSettings({ textSize })}
     />
+    <div class="switch-row">
+      <Switch
+        label="Anecdotes de la goutte"
+        checked={app.settings.showAnecdotes !== false}
+        testid="anecdotes-toggle"
+        onchange={(showAnecdotes) => void updateSettings({ showAnecdotes })}
+      />
+    </div>
   </Card>
 </section>
 
@@ -205,6 +214,12 @@
   .muted {
     font-size: var(--text-secondary);
     color: var(--color-text-muted);
+  }
+
+  .switch-row {
+    margin-top: 12px;
+    padding-top: 4px;
+    border-top: 1px solid var(--color-track);
   }
 
   .threshold-note {
