@@ -200,7 +200,7 @@ describe('« vos villes » include the home town', () => {
           }),
         ),
       ),
-    ).toEqual(['Ce mois-ci, il est tombé 3 fois plus de pluie à Brest que chez vous.'])
+    ).toEqual(['Ce mois-ci, il est tombé 3 fois plus de pluie à Brest que chez vous (estimation).'])
   })
 
   it('counts home once when it is also a favourite', () => {
@@ -209,6 +209,22 @@ describe('« vos villes » include the home town', () => {
       texts(
         favoritesRainedYesterday(
           inputs({ home, homeChosen: true, favorites: [y(brest, 4), y(lyon, 0), y(nice, 0)] }),
+        ),
+      ),
+    ).toEqual(['Hier, il a plu dans 1 de vos 3 villes.'])
+  })
+
+  it('takes yesterday at home from the gauge when it was read', () => {
+    // Open-Meteo says dry at home, but the gauge read 4 mm: it rained there.
+    expect(
+      texts(
+        favoritesRainedYesterday(
+          inputs({
+            readings: readings(YESTERDAY, [4]),
+            home: y(nice, 0),
+            homeChosen: true,
+            favorites: [y(brest, 0), y(lyon, 0)],
+          }),
         ),
       ),
     ).toEqual(['Hier, il a plu dans 1 de vos 3 villes.'])

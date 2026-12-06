@@ -192,7 +192,7 @@
     <Card href={hrefs.homePlace(hrefs.addPlace)} padding="compact">
       <p class="card-title">Chez vous</p>
       <p class="muted">
-        La commune de la maison se choisit de la même façon, une seule fois, dans Réglages.
+        Choisissez aussi la commune de la maison, une seule fois : vous reviendrez ensuite ici.
       </p>
     </Card>
   {/if}

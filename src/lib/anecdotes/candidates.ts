@@ -215,7 +215,9 @@ export function favoritesRatioMonth(inputs: AnecdoteInputs): Anecdote[] {
       sentence(
         'Ce mois-ci, il est tombé ',
         strong(`${formatAmount(ratio)} fois plus`),
-        ` de pluie ${where(towns[wettest])} ${thanWhere(towns[driest])}.`,
+        ` de pluie ${where(towns[wettest])} ${thanWhere(towns[driest])}`,
+        // Home's figure here is Open-Meteo's, not the gauge's: say so.
+        towns[wettest].home || towns[driest].home ? ' (estimation).' : '.',
       ),
     ),
   ]
@@ -226,7 +228,9 @@ export function favoritesRainedYesterday(inputs: AnecdoteInputs): Anecdote[] {
   const towns = yourTowns(inputs)
   if (towns.length < 2) return []
   const yesterday = yesterdayOf(inputs.today)
-  const values = towns.map((f) => rainOn(f.rain, yesterday))
+  // At home, the gauge when yesterday was read: she knows what fell there.
+  const read = inputs.gauge.days.get(yesterday)?.amountMm ?? null
+  const values = towns.map((f) => (f.home && read !== null ? read : rainOn(f.rain, yesterday)))
   if (values.some((v) => v === null)) return []
   const threshold = inputs.gauge.thresholdMm
   const rainy = (values as number[]).filter((v) => v >= threshold).length

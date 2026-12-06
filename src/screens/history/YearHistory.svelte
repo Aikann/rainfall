@@ -100,7 +100,8 @@
     ...(marks
       ? [
           {
-            name: ESTIMATE_LABEL,
+            // Same words as the legend (the hidden table read by VoiceOver).
+            name: `${year}, ${ESTIMATE_LABEL}`,
             color: 'var(--color-estimate)',
             kind: 'mark' as const,
             id: 'estimate',
