@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { createWeatherClient, parseDaily, parsePlaces, WeatherError } from './open-meteo'
+import { daysBetween } from '../domain'
+import {
+  createWeatherClient,
+  parseDaily,
+  parsePlaces,
+  parseYearTotals,
+  WeatherError,
+} from './open-meteo'
 
 describe('Open-Meteo client', () => {
   it('keeps towns only, with their region to tell namesakes apart', () => {
@@ -98,5 +105,32 @@ describe('Open-Meteo client', () => {
       single.historyOfPlaces([brest, nice], '2026-12-03', '2026-12-04'),
     ).rejects.toMatchObject({ kind: 'server' })
     expect(await single.historyOfPlaces([], '2026-12-03', '2026-12-04')).toEqual([])
+  })
+
+  it('asks the archive for every year since 1940, and totals the complete ones', async () => {
+    const urls: string[] = []
+    const days = daysBetween('2023-01-01', '2025-12-31')
+    // 2023: 1 mm a day; 2024: one unknown day; 2025: 2 mm a day but its last day is missing.
+    const amounts = days.map((day) => (day === '2024-06-01' ? null : day < '2024' ? 1 : 2))
+    const client = createWeatherClient(async (url) => {
+      urls.push(url)
+      return new Response(
+        JSON.stringify({
+          daily: { time: days.slice(0, -1), precipitation_sum: amounts.slice(0, -1) },
+        }),
+      )
+    })
+    const brest = { name: 'Brest', latitude: 48.39, longitude: -4.49 }
+    expect(await client.yearTotals(brest, 2025)).toEqual([{ year: 2023, totalMm: 365 }])
+    expect(urls).toHaveLength(1)
+    expect(urls[0]).toMatch(/^https:\/\/archive-api\.open-meteo\.com\/v1\/archive\?/)
+    expect(urls[0]).toContain('latitude=48.39&longitude=-4.49')
+    expect(urls[0]).toContain('daily=precipitation_sum')
+    expect(urls[0]).toContain('timezone=Europe%2FParis')
+    expect(urls[0]).toContain('start_date=1940-01-01&end_date=2025-12-31')
+
+    expect(() => parseYearTotals({ error: true })).toThrow(WeatherError)
+    const broken = createWeatherClient(async () => new Response('', { status: 500 }))
+    await expect(broken.yearTotals(brest, 2025)).rejects.toMatchObject({ kind: 'server' })
   })
 })

@@ -5,12 +5,23 @@
  * - Past days come from the "historical forecast" API: the high-resolution
  *   models' archived forecasts, the closest thing to what fell locally.
  * - Recent days and the forecast come from the forecast API.
+ * - Yearly totals since 1940 come from the archive API (ERA5 reanalysis:
+ *   coarser, but the only one that far back).
  */
-import type { DailyRain, DayKey, Place } from '../domain'
+import {
+  ARCHIVE_START_YEAR,
+  completeYearTotals,
+  dayKey,
+  type DailyRain,
+  type DayKey,
+  type Place,
+  type YearTotal,
+} from '../domain'
 
 const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search'
 const FORECAST = 'https://api.open-meteo.com/v1/forecast'
 const HISTORICAL = 'https://historical-forecast-api.open-meteo.com/v1/forecast'
+const ARCHIVE = 'https://archive-api.open-meteo.com/v1/archive'
 const TIMEZONE = 'Europe/Paris'
 /** The historical API starts in 2022. */
 export const HISTORY_START: DayKey = '2022-01-01'
@@ -43,9 +54,14 @@ export type ManyPlacesWeatherClient = {
   historyOfPlaces(places: readonly Place[], from: DayKey, to: DayKey): Promise<DailyRain[]>
 }
 
+export type ArchiveWeatherClient = {
+  /** Total of each complete year from 1940 to `toYear` (a past year), oldest first. */
+  yearTotals(place: Place, toYear: number): Promise<YearTotal[]>
+}
+
 export function createWeatherClient(
   fetchFn: Fetch = (url) => fetch(url),
-): WeatherClient & ManyPlacesWeatherClient {
+): WeatherClient & ManyPlacesWeatherClient & ArchiveWeatherClient {
   async function getJson(url: string): Promise<unknown> {
     let response: Response
     try {
@@ -98,6 +114,14 @@ export function createWeatherClient(
       if (elements.length !== places.length) throw new WeatherError('server')
       return elements.map((element) => parseDaily(element))
     },
+    async yearTotals(place, toYear) {
+      if (toYear < ARCHIVE_START_YEAR) return []
+      return parseYearTotals(
+        await getJson(
+          `${ARCHIVE}?${coordinates(place)}&start_date=${dayKey(ARCHIVE_START_YEAR, 1, 1)}&end_date=${dayKey(toYear, 12, 31)}`,
+        ),
+      )
+    },
   }
 }
 
@@ -144,4 +168,13 @@ export function parseDaily(json: unknown): DailyRain {
     }
   })
   return rain
+}
+
+/** `{ daily: { time: [...], precipitation_sum: [...] } }` → the total of each complete year. */
+export function parseYearTotals(json: unknown): YearTotal[] {
+  const daily = (json as { daily?: { time?: unknown; precipitation_sum?: unknown } } | null)?.daily
+  const days = daily?.time
+  const amounts = daily?.precipitation_sum
+  if (!Array.isArray(days) || !Array.isArray(amounts)) throw new WeatherError('server')
+  return completeYearTotals(days, amounts)
 }
