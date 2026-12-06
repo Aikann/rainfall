@@ -160,6 +160,67 @@ describe('favourites', () => {
   })
 })
 
+describe('« vos villes » include the home town', () => {
+  const week = (place: Place, mm: number): PlaceEstimate => ({
+    place,
+    rain: rain('2026-11-28', YESTERDAY, mm),
+  })
+  const y = (place: Place, mm: number) => ({ place, rain: { [YESTERDAY]: mm } })
+
+  it('counts home even when it is not a favourite', () => {
+    const home = week(nice, 4)
+    // One favourite is enough: with home, that makes two towns.
+    expect(
+      texts(favoritesWettestWeek(inputs({ home, homeChosen: true, favorites: [week(brest, 3)] }))),
+    ).toEqual([
+      'C’est chez vous qu’il a le plus plu parmi vos villes ces 7 derniers jours : 28 mm (estimation).',
+    ])
+    expect(
+      texts(
+        favoritesRainedYesterday(
+          inputs({ home: y(nice, 0), homeChosen: true, favorites: [y(brest, 4), y(lyon, 2)] }),
+        ),
+      ),
+    ).toEqual(['Hier, il a plu dans 2 de vos 3 villes.'])
+  })
+
+  it('says « chez vous » in a ratio', () => {
+    const longer = (place: Place, mm: number) => ({
+      place,
+      rain: rain('2026-12-01', '2026-12-19', mm),
+    })
+    expect(
+      texts(
+        favoritesRatioMonth(
+          inputs({
+            today: '2026-12-20',
+            home: longer(nice, 1),
+            homeChosen: true,
+            favorites: [longer(brest, 3)],
+          }),
+        ),
+      ),
+    ).toEqual(['Ce mois-ci, il est tombé 3 fois plus de pluie à Brest que chez vous.'])
+  })
+
+  it('counts home once when it is also a favourite', () => {
+    const home = y(brest, 4)
+    expect(
+      texts(
+        favoritesRainedYesterday(
+          inputs({ home, homeChosen: true, favorites: [y(brest, 4), y(lyon, 0), y(nice, 0)] }),
+        ),
+      ),
+    ).toEqual(['Hier, il a plu dans 1 de vos 3 villes.'])
+  })
+
+  it('says nothing about « vos villes » while the home estimates are missing', () => {
+    expect(
+      favoritesRainedYesterday(inputs({ homeChosen: true, favorites: [y(brest, 4), y(lyon, 2)] })),
+    ).toEqual([])
+  })
+})
+
 describe('home against the favourites', () => {
   it('4. compares home with each favourite since 1 January', () => {
     const list = homeVsFavoriteYear(

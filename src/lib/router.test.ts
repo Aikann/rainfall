@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRoute, routeHref, sameRoute, tabOf, type Route } from './router'
+import { hrefs, parseRoute, routeHref, sameRoute, tabOf, type Route } from './router'
 
 describe('parseRoute', () => {
   it('treats an empty hash as home', () => {
@@ -95,6 +95,20 @@ describe('Open-Meteo routes', () => {
     expect(parseRoute('#/elsewhere')).toEqual({ name: 'elsewhere' })
     expect(parseRoute('#/elsewhere/add')).toEqual({ name: 'add-place' })
     expect(parseRoute('#/settings/home')).toEqual({ name: 'home-place' })
+    // Comes back where it was opened from.
+    expect(parseRoute(hrefs.homePlace('#/elsewhere'))).toEqual({
+      name: 'home-place',
+      back: '#/elsewhere',
+    })
+    expect(parseRoute(hrefs.homePlace('#/history/year/2025'))).toEqual({
+      name: 'home-place',
+      back: '#/history/year/2025',
+    })
+    // Never an outside address nor a loop.
+    expect(parseRoute('#/settings/home/https%3A%2F%2Fexample.com')).toEqual({ name: 'home-place' })
+    expect(parseRoute(`#/settings/home/${encodeURIComponent('#/settings/home')}`)).toEqual({
+      name: 'home-place',
+    })
     const brest = {
       name: 'Brest',
       region: 'Finistère, Bretagne',

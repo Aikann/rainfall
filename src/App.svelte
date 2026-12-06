@@ -108,7 +108,7 @@
     {:else if route.name === 'add-place'}
       <PlaceSearch mode="add" />
     {:else if route.name === 'home-place'}
-      <PlaceSearch mode="home" />
+      <PlaceSearch mode="home" back={route.back} />
     {:else}
       <Home />
     {/if}
