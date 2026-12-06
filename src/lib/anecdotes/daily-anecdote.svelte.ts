@@ -92,6 +92,11 @@ export class DailyAnecdote {
       this.#france?.status !== 'loading',
   )
 
+  /** Still gathering: the home screen keeps the bubble's room so nothing moves. */
+  get pending(): boolean {
+    return this.enabled && !this.#settled && this.#previous?.today !== this.#today
+  }
+
   #gauge = $derived(gaugeFacts(app.readings, this.#today, app.settings.rainyDayThresholdMm))
 
   /** The last candidates gathered, kept while the sources check again (every quarter hour). */

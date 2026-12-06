@@ -52,7 +52,15 @@ type Stored = {
 
 let client: ManyPlacesWeatherClient = createWeatherClient()
 
-type Entry = { request: FranceRain; failed: boolean }
+type Entry = { request: FranceRain; failedAt?: number }
+
+/** After a failure, wait this long before asking again (not every clock tick). */
+export const FRANCE_RETRY_MS = 15 * 60 * 1000
+/**
+ * Before this hour, yesterday's last hours may not be archived yet: a fetch
+ * then would be kept, slightly low, for the whole day. Wait instead.
+ */
+export const FRANCE_FIRST_HOUR = 6
 // Plain caches, read only outside reactive code: no need for SvelteMap.
 /** Today's requests, by period. */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -84,19 +92,23 @@ export function franceRain(from: DayKey, to: DayKey): FranceRain {
     requests.clear()
     requestsDay = today
   }
-  const id = `${from}|${to}`
+  const now = clock.now
+  const known = snapshot()
+  const early = now.getHours() < FRANCE_FIRST_HOUR && !covers(known, from, to)
+  // A separate request before the first hour: the one after it fetches.
+  const id = `${from}|${to}${early ? '|early' : ''}`
   const entry = requests.get(id)
-  if (entry && !entry.failed) return entry.request
+  if (entry && (entry.failedAt === undefined || now.getTime() - entry.failedAt < FRANCE_RETRY_MS))
+    return entry.request
 
   // Not a dependency of the caller: the request changes on its own.
   const request = untrack(() => new FranceRain())
-  const next: Entry = { request, failed: false }
+  const next: Entry = { request }
   requests.set(id, next)
-  if (from > to || from < HISTORY_START || to >= today) {
+  if (early || from > to || from < HISTORY_START || to >= today) {
     request.status = 'error'
     return request
   }
-  const known = snapshot()
   if (covers(known, from, to)) {
     fill(request, known, from, to)
     return request
@@ -113,8 +125,8 @@ async function load(entry: Entry, from: DayKey, to: DayKey, today: DayKey): Prom
     else entry.request.status = 'error'
   } catch {
     entry.request.status = 'error'
-    // The next call asks again rather than keeping the failure until tomorrow.
-    entry.failed = true
+    // Asked again later rather than kept until tomorrow (nor every minute).
+    entry.failedAt = clock.now.getTime()
   }
 }
 

@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clock } from '../clock.svelte'
 import { daysBetween, type DailyRain, type DayKey, type Place } from '../domain'
-import { franceRain, REFERENCE_TOWN_COUNT, setFranceClient } from './france.svelte'
+import {
+  FRANCE_FIRST_HOUR,
+  FRANCE_RETRY_MS,
+  franceRain,
+  REFERENCE_TOWN_COUNT,
+  setFranceClient,
+} from './france.svelte'
 import { WeatherError, type ManyPlacesWeatherClient } from './open-meteo'
 
 const start = new Date(2026, 11, 5, 12).getTime()
@@ -161,6 +167,13 @@ describe('France rain', () => {
     expect(fake.calls).toHaveLength(1)
 
     fake.failing = false
+    // Not straight away: only once the wait after a failure is over.
+    setNow(start + FRANCE_RETRY_MS - 60_000)
+    expect(franceRain('2026-12-01', '2026-12-04')).toBe(first)
+    await settle()
+    expect(fake.calls).toHaveLength(1)
+
+    setNow(start + FRANCE_RETRY_MS)
     const retry = franceRain('2026-12-01', '2026-12-04')
     expect(retry).not.toBe(first)
     expect(retry.status).toBe('loading')
@@ -168,6 +181,20 @@ describe('France rain', () => {
     expect(retry.status).toBe('ready')
     expect(fake.calls).toHaveLength(2)
     expect(franceRain('2026-12-01', '2026-12-04')).toBe(retry)
+  })
+
+  it('waits for the morning before fetching yesterday', async () => {
+    setNow(new Date(2026, 11, 5, 3).getTime())
+    const night = franceRain('2026-12-01', '2026-12-04')
+    expect(night.status).toBe('error')
+    await settle()
+    expect(fake.calls).toHaveLength(0)
+
+    setNow(new Date(2026, 11, 5, FRANCE_FIRST_HOUR).getTime())
+    const morning = franceRain('2026-12-01', '2026-12-04')
+    await settle()
+    expect(morning.status).toBe('ready')
+    expect(fake.calls).toHaveLength(1)
   })
 
   it('still works in memory when storage is full', async () => {

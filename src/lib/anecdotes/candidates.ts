@@ -519,7 +519,8 @@ export function litresMonth(inputs: AnecdoteInputs): Anecdote[] {
         'Le saviez-vous ? Vos ',
         strong(mm(total)),
         ' de ce mois-ci, c’est ',
-        strong(`${formatAmount(total)} litres`),
+        // French: singular below 2 (« 1,4 litre »).
+        strong(`${formatAmount(total)} ${total < 2 ? 'litre' : 'litres'}`),
         ' d’eau par mètre carré.',
       ),
     ),

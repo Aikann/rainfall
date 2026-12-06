@@ -93,6 +93,9 @@
   </div>
   {#if anecdote.current}
     <AnecdoteBubble anecdote={anecdote.current} />
+  {:else if anecdote.pending}
+    <!-- The bubble's room while the sources answer: the buttons below do not jump. -->
+    <div class="bubble-room" aria-hidden="true"></div>
   {/if}
 </div>
 
@@ -154,6 +157,11 @@
 </div>
 
 <style>
+  .bubble-room {
+    /* About a two-line bubble at the chosen text size. */
+    min-height: calc(2 * 1.35em + 28px);
+  }
+
   p {
     margin: 0;
   }
