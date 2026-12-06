@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dayKey } from './time'
 import { daysBetween } from './weather'
-import { completeYearTotals, daysInYear, yearRecords } from './year-records'
+import { completeYearTotals, daysInYear, recentAverage, yearRecords } from './year-records'
 
 /** Every day of `year`, `mm` each. */
 function year(y: number, mm: number): { days: string[]; amounts: (number | null)[] } {
@@ -61,6 +61,31 @@ describe('year records', () => {
     expect(yearRecords([{ year: 1999, totalMm: 800 }])).toEqual({
       wettest: { year: 1999, totalMm: 800 },
       driest: { year: 1999, totalMm: 800 },
+    })
+  })
+})
+
+describe('recentAverage', () => {
+  const years = (from: number, to: number, mm: (year: number) => number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({ year: from + i, totalMm: mm(from + i) }))
+
+  it('averages the last ten complete years, rounded to the millimetre', () => {
+    const totals = years(1940, 2025, (y) => (y === 2023 ? 1460 : y % 4 === 0 ? 732 : 730))
+    expect(recentAverage(totals)).toEqual({ from: 2016, to: 2025, averageMm: 804 })
+  })
+
+  it('needs all ten years', () => {
+    const totals = years(2016, 2025, () => 800).filter((t) => t.year !== 2019)
+    expect(recentAverage(totals)).toBeNull()
+    expect(recentAverage(years(2017, 2025, () => 800))).toBeNull()
+    expect(recentAverage([])).toBeNull()
+  })
+
+  it('ends with the newest year known (last year not yet archived in early January)', () => {
+    expect(recentAverage(years(1940, 2024, () => 600))).toEqual({
+      from: 2015,
+      to: 2024,
+      averageMm: 600,
     })
   })
 })

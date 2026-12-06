@@ -8,6 +8,7 @@
     dayKeyOf,
     samePlace,
     withPlace,
+    recentAverage,
     yearRecords,
     type Place,
   } from '../../lib/domain'
@@ -70,14 +71,33 @@
   // Read only on this page: the archive is fetched when a town opens, never from the list.
   let records = $derived(placeRecords(place))
   let extremes = $derived(yearRecords(records.years))
-  let recordRows = $derived(
-    extremes
+  let average = $derived(recentAverage(records.years))
+  let recordRows = $derived([
+    ...(extremes
       ? [
-          { label: 'Année la plus pluvieuse', total: extremes.wettest },
-          { label: 'Année la moins pluvieuse', total: extremes.driest },
+          {
+            label: 'Année la plus pluvieuse',
+            when: String(extremes.wettest.year),
+            mm: extremes.wettest.totalMm,
+          },
+          {
+            label: 'Année la moins pluvieuse',
+            when: String(extremes.driest.year),
+            mm: extremes.driest.totalMm,
+          },
         ]
-      : [],
-  )
+      : []),
+    ...(average
+      ? [
+          {
+            label: 'Moyenne par an',
+            // An en dash between the years; VoiceOver reads « 2016 à 2025 ».
+            when: `${average.from}–${average.to}`,
+            mm: average.averageMm,
+          },
+        ]
+      : []),
+  ])
 
   // The user's gauge against this town, day by day on the days read, from 1 January
   // to yesterday (the town's today is not over; on 1 January, that is last year).
@@ -218,10 +238,10 @@
           <div>
             <dt>{row.label}</dt>
             <dd>
-              <strong>{row.total.year}</strong>
+              <strong>{row.when}</strong>
               <span aria-hidden="true">·</span>
               <span class="visually-hidden">,</span>
-              <strong>{formatAmount(row.total.totalMm)} mm</strong>
+              <strong>{formatAmount(row.mm)} mm</strong>
             </dd>
           </div>
         {/each}
