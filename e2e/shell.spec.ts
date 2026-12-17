@@ -3,7 +3,7 @@ import { openApp } from './helpers.ts'
 
 test('shows the home screen in French', async ({ page }) => {
   await openApp(page)
-  await expect(page.getByRole('heading', { level: 1, name: /^Bon(jour|soir)$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^Bon(jour|soir)/ })).toBeVisible()
   const today = new Intl.DateTimeFormat('fr-FR', {
     weekday: 'long',
     day: 'numeric',

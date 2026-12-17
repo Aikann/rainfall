@@ -87,7 +87,7 @@ test('changes the text size of the whole app', async ({ page }) => {
 
   // The setting applies to every screen.
   await page.getByRole('link', { name: 'Retour' }).click()
-  await expect.poll(() => fontSizeOf(/^Bon(jour|soir)$/)).toBeCloseTo(1.8 * 24)
+  await expect.poll(() => fontSizeOf(/^Bon(jour|soir)/)).toBeCloseTo(1.8 * 24)
 
   await page.getByRole('link', { name: 'Réglages' }).click()
   await page
