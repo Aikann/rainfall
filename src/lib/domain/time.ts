@@ -8,6 +8,14 @@ import type { DayKey, MonthKey } from './types'
 
 export const HOUR_MS = 60 * 60 * 1000
 
+/** Local hour from which the home screen says good evening instead of good morning. */
+export const EVENING_HOUR = 18
+
+/** Whether an instant falls in the evening (from 18:00 to midnight, local time). */
+export function isEvening(instant: Date | number): boolean {
+  return new Date(instant).getHours() >= EVENING_HOUR
+}
+
 const DAY_KEY = /^(\d{4})-(\d{2})-(\d{2})$/
 const MONTH_KEY = /^(\d{4})-(\d{2})$/
 

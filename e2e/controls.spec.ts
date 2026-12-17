@@ -70,7 +70,7 @@ test('answers whether the gauge was emptied', async ({ page }) => {
 test('changes the text size of the whole app', async ({ page }) => {
   const rootFontSize = () =>
     page.evaluate(() => getComputedStyle(document.documentElement).fontSize)
-  const fontSizeOf = async (name: string) =>
+  const fontSizeOf = async (name: string | RegExp) =>
     page
       .getByRole('heading', { level: 1, name })
       .evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
@@ -87,7 +87,7 @@ test('changes the text size of the whole app', async ({ page }) => {
 
   // The setting applies to every screen.
   await page.getByRole('link', { name: 'Retour' }).click()
-  await expect.poll(() => fontSizeOf('Bonjour')).toBeCloseTo(1.8 * 24)
+  await expect.poll(() => fontSizeOf(/^Bon(jour|soir)$/)).toBeCloseTo(1.8 * 24)
 
   await page.getByRole('link', { name: 'Réglages' }).click()
   await page
@@ -115,5 +115,7 @@ test('changes the first name from the settings', async ({ page }) => {
   await expect(save).toHaveCount(0)
 
   await page.goto('/#/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Bonjour Dominique' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^Bon(jour|soir) Dominique$/ }),
+  ).toBeVisible()
 })

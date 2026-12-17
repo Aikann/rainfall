@@ -28,7 +28,7 @@ test('navigates between the tabs', async ({ page }) => {
 
   await tabs.getByRole('link', { name: 'Accueil' }).click()
   await expect(page).toHaveURL(/#\/$/)
-  await expect(heading(page, 'Bonjour')).toBeVisible()
+  await expect(heading(page, /^Bon(jour|soir)$/)).toBeVisible()
 })
 
 test('switches the history between month and year', async ({ page }) => {
@@ -55,7 +55,7 @@ test('opens the settings from the home screen and comes back', async ({ page }) 
   await expect(tabBar(page)).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Retour' }).click()
-  await expect(heading(page, 'Bonjour')).toBeVisible()
+  await expect(heading(page, /^Bon(jour|soir)$/)).toBeVisible()
 })
 
 test('opens a new reading and cancels it', async ({ page }) => {
@@ -66,12 +66,12 @@ test('opens a new reading and cancels it', async ({ page }) => {
   await expect(tabBar(page)).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Annuler' }).click()
-  await expect(heading(page, 'Bonjour')).toBeVisible()
+  await expect(heading(page, /^Bon(jour|soir)$/)).toBeVisible()
 })
 
 test('sends unknown addresses to the home screen', async ({ page }) => {
   await openApp(page, '/#/nowhere')
-  await expect(heading(page, 'Bonjour')).toBeVisible()
+  await expect(heading(page, /^Bon(jour|soir)$/)).toBeVisible()
 })
 
 test('greets the user by the first name entered at first launch', async ({ page }) => {
@@ -79,7 +79,7 @@ test('greets the user by the first name entered at first launch', async ({ page 
   await expect(heading(page, 'Bienvenue')).toBeVisible()
   await page.getByRole('textbox', { name: 'Votre prénom' }).fill('Camille')
   await page.getByRole('button', { name: 'Commencer' }).click()
-  await expect(heading(page, 'Bonjour Camille')).toBeVisible()
+  await expect(heading(page, /^Bon(jour|soir) Camille$/)).toBeVisible()
 })
 
 test('the mascot greets again when tapped', async ({ page }) => {

@@ -71,7 +71,7 @@ async function welcomeWithCode(page: Page, code: string, server?: { logs: string
   await page.getByRole('button', { name: 'Commencer' }).click()
   // Fails fast with the app's own message when the backup cannot be reached.
   const outcome = page
-    .getByRole('heading', { level: 1, name: /^Bonjour/ })
+    .getByRole('heading', { level: 1, name: /^Bon(jour|soir)/ })
     .or(page.getByRole('alert'))
   await expect(outcome.first()).toBeVisible()
   if (server && (await page.getByRole('alert').isVisible())) {
@@ -91,7 +91,9 @@ test('a new phone gets its readings back with the setup code', async ({ page }) 
   })
 
   await welcomeWithCode(page, server.code(), server)
-  await expect(page.getByRole('heading', { level: 1, name: 'Bonjour Camille' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^Bon(jour|soir) Camille$/ }),
+  ).toBeVisible()
   await expect(page.getByText('2 relevés récupérés depuis la sauvegarde')).toBeVisible()
   await expect(page.getByTestId('last-amount')).toHaveText(/1,5/)
   await expect(status(page)).toHaveText(/Sauvegardé en ligne/)
@@ -100,7 +102,9 @@ test('a new phone gets its readings back with the setup code', async ({ page }) 
 test('every new reading is sent to the backup', async ({ page }) => {
   const server = await fakeBackup(page)
   await welcomeWithCode(page, server.code(), server)
-  await expect(page.getByRole('heading', { level: 1, name: 'Bonjour Camille' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^Bon(jour|soir) Camille$/ }),
+  ).toBeVisible()
 
   await recordFirstReading(page, 3)
   await expect.poll(() => server.readings().length).toBe(1)
@@ -114,7 +118,9 @@ test('every new reading is sent to the backup', async ({ page }) => {
 test('changes made without network are sent later', async ({ page }) => {
   const server = await fakeBackup(page)
   await welcomeWithCode(page, server.code(), server)
-  await expect(page.getByRole('heading', { level: 1, name: 'Bonjour Camille' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^Bon(jour|soir) Camille$/ }),
+  ).toBeVisible()
 
   server.offline = true
   await recordFirstReading(page, 2)
@@ -131,7 +137,9 @@ test('changes made without network are sent later', async ({ page }) => {
 test('readings missing on the phone are detected and brought back', async ({ page }) => {
   const server = await fakeBackup(page)
   await welcomeWithCode(page, server.code(), server)
-  await expect(page.getByRole('heading', { level: 1, name: 'Bonjour Camille' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^Bon(jour|soir) Camille$/ }),
+  ).toBeVisible()
   await recordFirstReading(page, 2)
   await expect.poll(() => server.readings().length).toBe(1)
 
@@ -166,7 +174,9 @@ test('a wrong code is refused with an explanation', async ({ page }) => {
   // Without a code, the app works on its own.
   await page.getByLabel(/Code de configuration/).fill('')
   await page.getByRole('button', { name: 'Commencer' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Bonjour Camille' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^Bon(jour|soir) Camille$/ }),
+  ).toBeVisible()
 })
 
 test('the maintainer page builds a setup code the phone accepts', async ({ page }) => {

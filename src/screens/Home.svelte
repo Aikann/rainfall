@@ -4,6 +4,7 @@
   import {
     activeReadings,
     coveredDays,
+    isEvening,
     isMultiDay,
     latestReading,
     monthKey,
@@ -30,7 +31,8 @@
   let today = $derived(formatLongDate(now))
   let monthName = $derived(new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(now))
 
-  let greeting = $derived(app.settings.firstName ? `Bonjour ${app.settings.firstName}` : 'Bonjour')
+  let hello = $derived(isEvening(now) ? 'Bonsoir' : 'Bonjour')
+  let greeting = $derived(app.settings.firstName ? `${hello} ${app.settings.firstName}` : hello)
   let last = $derived(latestReading(app.readings))
   let month = $derived(
     summarizeMonth(
