@@ -8,7 +8,9 @@ export async function openApp(page: Page, path = '/', firstName = 'Camille'): Pr
   await page.goto('/#/welcome')
   await page.getByLabel('Votre prénom').fill(firstName)
   await page.getByRole('button', { name: 'Commencer' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: `Bonjour ${firstName}` })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: new RegExp(`^Bon(jour|soir) ${firstName}$`) }),
+  ).toBeVisible()
   if (path !== '/') await page.goto(path)
 }
 
@@ -44,6 +46,6 @@ export async function recordFirstReading(
       page.getByText('La pluie est-elle tombée depuis hier à la même heure ?'),
     ).toBeVisible()
   } else {
-    await expect(page.getByRole('heading', { level: 1, name: /^Bonjour/ })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: /^Bon(jour|soir)/ })).toBeVisible()
   }
 }

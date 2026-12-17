@@ -3,7 +3,7 @@ import { openApp } from './helpers.ts'
 
 test('shows the home screen in French', async ({ page }) => {
   await openApp(page)
-  await expect(page.getByRole('heading', { level: 1, name: 'Bonjour' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^Bon(jour|soir)/ })).toBeVisible()
   const today = new Intl.DateTimeFormat('fr-FR', {
     weekday: 'long',
     day: 'numeric',
@@ -33,4 +33,14 @@ test('keeps working offline once loaded', async ({ page, context }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Réglages' })).toBeVisible()
   await expect(page.getByText('Hors connexion')).toBeVisible()
   await expect(page.getByText('Navigateur')).toBeVisible()
+})
+
+test('says good evening from 18:00', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-17T17:59:00'))
+  await openApp(page)
+  await expect(page.getByRole('heading', { level: 1, name: 'Bonjour Camille' })).toBeVisible()
+
+  await page.clock.setFixedTime(new Date('2026-12-17T18:00:00'))
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: 'Bonsoir Camille' })).toBeVisible()
 })

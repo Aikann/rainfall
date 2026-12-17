@@ -11,6 +11,7 @@ import {
   startOfDayMs,
   toLocalIso,
   HOUR_MS,
+  isEvening,
 } from './time'
 
 describe('test environment', () => {
@@ -79,5 +80,20 @@ describe('amounts', () => {
   it('rounds to 0.1 mm', () => {
     expect(roundMm(1.04)).toBe(1)
     expect(roundMm(1.06)).toBe(1.1)
+  })
+})
+
+describe('evening', () => {
+  it('starts at 18:00 local time and lasts until midnight', () => {
+    expect(isEvening(new Date('2026-12-17T17:59:59+01:00'))).toBe(false)
+    expect(isEvening(new Date('2026-12-17T18:00:00+01:00'))).toBe(true)
+    expect(isEvening(new Date('2026-12-17T23:59:59+01:00'))).toBe(true)
+    expect(isEvening(new Date('2026-12-18T00:00:00+01:00'))).toBe(false)
+    expect(isEvening(new Date('2026-12-18T08:00:00+01:00'))).toBe(false)
+  })
+
+  it('follows the local hour, not the UTC one', () => {
+    // 16:30 UTC is 18:30 in Paris in summer.
+    expect(isEvening(new Date('2026-07-15T16:30:00Z'))).toBe(true)
   })
 })
