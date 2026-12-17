@@ -283,7 +283,9 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
   certain; a few quantity sentences also come as concrete comparisons
   (glasses, watering cans, bathtubs on a 100 m² roof, water up to the knees),
   never forced, from the gauge only; switch « Anecdotes de la goutte » in the settings (`showAnecdotes`,
-  absent = on). Code: `src/lib/anecdotes/` (one pure function per kind, a
+  absent = on). When the weather is slow, the drop speaks after 5 s with
+  what has answered (not kept as the anecdote of the day); the real choice
+  takes its place once every source has answered. Code: `src/lib/anecdotes/` (one pure function per kind, a
   choice seeded by the day, history in localStorage).
 - **Records since 1940** on a town's page: the wettest and the driest
   complete year, from the Open-Meteo archive (ERA5 reanalysis, said in a

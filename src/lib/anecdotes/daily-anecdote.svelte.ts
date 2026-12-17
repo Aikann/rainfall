@@ -2,7 +2,12 @@
  * The anecdote of the home screen: gathers the gauge, the estimates of the
  * home town and the favourites, the reference towns and the forecast, then
  * lets the engine choose. Create it while a component initialises (it uses
- * an effect). Nothing is fetched while the anecdotes are switched off.
+ * effects). Nothing is fetched while the anecdotes are switched off.
+ *
+ * A slow source does not keep the mascot silent: after `PATIENCE_MS`, it
+ * tells a provisional anecdote from what has answered, without keeping it
+ * as the anecdote of the day. Once every source has answered, the real
+ * choice is made and takes its place (the same anecdote stays put).
  */
 import { app } from '../app-store.svelte'
 import { clock } from '../clock.svelte'
@@ -22,6 +27,9 @@ import {
 } from '.'
 
 const STORAGE_KEY = 'rainfall-anecdotes'
+
+/** How long the mascot waits for the weather before speaking with what it has. */
+export const PATIENCE_MS = 5_000
 
 function storageKey(): string {
   // The demo has its own history, like its own database.
@@ -59,6 +67,8 @@ export class DailyAnecdote {
   enabled = $derived(app.settings.showAnecdotes !== false)
 
   #history = $state<HistoryEntry[]>(readHistory())
+  /** `PATIENCE_MS` have passed since the screen opened (or the day changed). */
+  #waited = $state(false)
   #today = $derived(dayKeyOf(clock.now))
   #yesterday = $derived(addDays(this.#today, -1))
   #range = $derived(detailRange(this.#today, this.#yesterday))
@@ -102,14 +112,10 @@ export class DailyAnecdote {
   /** The last candidates gathered, kept while the sources check again (every quarter hour). */
   #previous: { today: string; candidates: Anecdote[] } | undefined
 
-  #candidates = $derived.by((): Anecdote[] | null => {
-    if (!this.enabled) return null
-    if (!this.#settled) {
-      const previous = this.#previous
-      return previous?.today === this.#today ? previous.candidates : null
-    }
+  /** Every anecdote the sources allow now (a source still loading counts as unknown). */
+  #collect(): Anecdote[] {
     const france = this.#france
-    const candidates = collectAnecdotes({
+    return collectAnecdotes({
       today: this.#today,
       gauge: this.#gauge,
       home: this.#home && estimate(this.#homeRain, this.#home),
@@ -123,9 +129,22 @@ export class DailyAnecdote {
           ? { count: REFERENCE_TOWN_COUNT, towns: france.towns }
           : undefined,
     })
+  }
+
+  /** The candidates, `final` once every source has answered (only then is the choice kept). */
+  #gathered = $derived.by((): { candidates: Anecdote[]; final: boolean } | null => {
+    if (!this.enabled) return null
+    if (!this.#settled) {
+      const previous = this.#previous
+      if (previous?.today === this.#today) return { candidates: previous.candidates, final: true }
+      return this.#waited ? { candidates: this.#collect(), final: false } : null
+    }
+    const candidates = this.#collect()
     this.#previous = { today: this.#today, candidates }
-    return candidates
+    return { candidates, final: true }
   })
+
+  #candidates = $derived(this.#gathered?.candidates ?? null)
 
   #selection = $derived(
     this.#candidates && currentAnecdote(this.#candidates, this.#history, this.#today),
@@ -135,10 +154,17 @@ export class DailyAnecdote {
   current = $derived(this.#selection?.anecdote ?? null)
 
   constructor() {
-    // Keeps the anecdote of the day once chosen, so it stays the same all day.
+    // Keeps the anecdote of the day once chosen for good, so it stays the same all day.
     $effect(() => {
       const selection = this.#selection
-      if (selection?.changed) this.#keep(selection.history)
+      if (selection?.changed && this.#gathered?.final) this.#keep(selection.history)
+    })
+
+    $effect(() => {
+      void this.#today
+      this.#waited = false
+      const timer = setTimeout(() => (this.#waited = true), PATIENCE_MS)
+      return () => clearTimeout(timer)
     })
   }
 

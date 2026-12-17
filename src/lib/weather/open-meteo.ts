@@ -27,11 +27,6 @@ const TIMEZONE = 'Europe/Paris'
 export const HISTORY_START: DayKey = '2022-01-01'
 /** Days covered by the forecast, today included. */
 export const FORECAST_DAYS = 6
-/**
- * A request still unanswered after this long fails as if offline: on a weak
- * network the screens (and the mascot's anecdote) stop waiting for it.
- */
-export const REQUEST_TIMEOUT_MS = 15_000
 
 export type WeatherErrorKind = 'offline' | 'server'
 
@@ -44,7 +39,7 @@ export class WeatherError extends Error {
   }
 }
 
-type Fetch = (input: string, init: { signal: AbortSignal }) => Promise<Response>
+type Fetch = (input: string) => Promise<Response>
 
 export type WeatherClient = {
   searchPlaces(query: string): Promise<Place[]>
@@ -65,27 +60,20 @@ export type ArchiveWeatherClient = {
 }
 
 export function createWeatherClient(
-  fetchFn: Fetch = (url, init) => fetch(url, init),
+  fetchFn: Fetch = (url) => fetch(url),
 ): WeatherClient & ManyPlacesWeatherClient & ArchiveWeatherClient {
   async function getJson(url: string): Promise<unknown> {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+    let response: Response
     try {
-      let response: Response
-      try {
-        response = await fetchFn(url, { signal: controller.signal })
-      } catch {
-        throw new WeatherError('offline')
-      }
-      if (!response.ok) throw new WeatherError('server')
-      try {
-        return await response.json()
-      } catch {
-        // Also a body still arriving when the time is up.
-        throw new WeatherError(controller.signal.aborted ? 'offline' : 'server')
-      }
-    } finally {
-      clearTimeout(timer)
+      response = await fetchFn(url)
+    } catch {
+      throw new WeatherError('offline')
+    }
+    if (!response.ok) throw new WeatherError('server')
+    try {
+      return await response.json()
+    } catch {
+      throw new WeatherError('server')
     }
   }
 
