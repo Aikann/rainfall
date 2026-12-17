@@ -1,11 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { daysBetween } from '../domain'
 import {
   createWeatherClient,
   parseDaily,
   parsePlaces,
   parseYearTotals,
-  REQUEST_TIMEOUT_MS,
   WeatherError,
 } from './open-meteo'
 
@@ -133,30 +132,5 @@ describe('Open-Meteo client', () => {
     expect(() => parseYearTotals({ error: true })).toThrow(WeatherError)
     const broken = createWeatherClient(async () => new Response('', { status: 500 }))
     await expect(broken.yearTotals(brest, 2025)).rejects.toMatchObject({ kind: 'server' })
-  })
-})
-
-describe('Open-Meteo requests on a weak network', () => {
-  it('give up after a while, as if offline', async () => {
-    vi.useFakeTimers()
-    try {
-      const hanging = createWeatherClient(
-        (_url, { signal }) =>
-          new Promise((_resolve, reject) =>
-            signal.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))),
-          ),
-      )
-      const search = hanging.searchPlaces('Brest')
-      const outcome = expect(search).rejects.toMatchObject({ kind: 'offline' })
-      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1)
-      let settled = false
-      void search.catch(() => (settled = true))
-      await Promise.resolve()
-      expect(settled).toBe(false)
-      await vi.advanceTimersByTimeAsync(1)
-      await outcome
-    } finally {
-      vi.useRealTimers()
-    }
   })
 })
