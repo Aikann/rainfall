@@ -1,10 +1,12 @@
 name: CI
 
+# main only changes through a pull request merged by rebase, from a branch that
+# was green and up to date with main (GitHub ruleset): what reaches main was
+# tested as is, so main is deployed without testing it again.
 on:
   push:
-    branches: ['**'] # every branch is tested; only main is deployed
-  pull_request:
-  workflow_dispatch:
+    branches: ['**']
+  workflow_dispatch: # on main: deploy again without any change
 
 permissions:
   contents: read
@@ -14,8 +16,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # A push touching no code (an empty commit to redeploy, docs only) skips the tests.
+  # A push touching no code (docs only) skips the tests. main is never tested again.
   changes:
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
@@ -59,12 +62,7 @@ jobs:
           retention-days: 7
 
   deploy:
-    # Also when the tests were skipped (no code changed), never when they failed.
-    if: >-
-      !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-      && needs.changes.result == 'success'
-      && (needs.test.result == 'success' || needs.test.result == 'skipped')
-    needs: [changes, test]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       actions: read # deploy-pages looks up the uploaded artifact
