@@ -65,6 +65,10 @@ describe('Open-Meteo client', () => {
     expect(urls[0]).toContain('start_date=2026-01-01&end_date=2026-12-04')
     expect(urls[0]).toContain('timezone=Europe%2FParis')
     expect(urls[1]).toContain('past_days=3&forecast_days=6')
+    await client.archiveDaily(brest, '1985-01-01', '1985-12-31')
+    expect(urls[2]).toMatch(/^https:\/\/archive-api\.open-meteo\.com\/v1\/archive\?/)
+    expect(urls[2]).toContain('start_date=1985-01-01&end_date=1985-12-31')
+    expect(urls[2]).toContain('timezone=Europe%2FParis')
   })
 
   it('does not search for a single letter, and reports failures', async () => {

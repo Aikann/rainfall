@@ -59,9 +59,14 @@ export type ArchiveWeatherClient = {
   yearTotals(place: Place, toYear: number): Promise<YearTotal[]>
 }
 
+export type ArchiveDailyClient = {
+  /** Daily estimates from the archive (ERA5, since 1940), `from` to `to` in the past. */
+  archiveDaily(place: Place, from: DayKey, to: DayKey): Promise<DailyRain>
+}
+
 export function createWeatherClient(
   fetchFn: Fetch = (url) => fetch(url),
-): WeatherClient & ManyPlacesWeatherClient & ArchiveWeatherClient {
+): WeatherClient & ManyPlacesWeatherClient & ArchiveWeatherClient & ArchiveDailyClient {
   async function getJson(url: string): Promise<unknown> {
     let response: Response
     try {
@@ -113,6 +118,11 @@ export function createWeatherClient(
       const elements = Array.isArray(json) ? json : [json]
       if (elements.length !== places.length) throw new WeatherError('server')
       return elements.map((element) => parseDaily(element))
+    },
+    async archiveDaily(place, from, to) {
+      return parseDaily(
+        await getJson(`${ARCHIVE}?${coordinates(place)}&start_date=${from}&end_date=${to}`),
+      )
     },
     async yearTotals(place, toYear) {
       if (toYear < ARCHIVE_START_YEAR) return []

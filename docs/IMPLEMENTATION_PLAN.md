@@ -290,4 +290,13 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
 - **Records since 1940** on a town's page: the wettest and the driest
   complete year, from the Open-Meteo archive (ERA5 reanalysis, said in a
   note), fetched only when the page opens and cached as yearly totals.
+- **History of a town**: a « Historique » button on a town's page opens
+  `#/elsewhere/history/<month|year>[/<period>]/<lat>,<lon>/<name>/<region>`,
+  on the current year by default: the town's estimated rain month by month
+  (year view) or day by day (month view), total, rainy days and wettest
+  month or day, any period from 1940 (‹ › arrows and native month / year
+  lists). From 2022 the usual estimates (`placeRain`); before, the daily
+  archive (ERA5), a whole year per request, kept in memory only
+  (`archive.svelte.ts`), with a note saying it is less precise. Nothing is
+  fetched before the history opens; no comparison on the charts.
 - **Later**: daily reminder notifications.

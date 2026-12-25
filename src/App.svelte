@@ -16,6 +16,7 @@
   import Welcome from './screens/Welcome.svelte'
   import Elsewhere from './screens/elsewhere/Elsewhere.svelte'
   import PlaceDetail from './screens/elsewhere/PlaceDetail.svelte'
+  import PlaceHistory from './screens/elsewhere/PlaceHistory.svelte'
   import PlaceSearch from './screens/elsewhere/PlaceSearch.svelte'
   import { placeKey } from './lib/domain'
 
@@ -105,6 +106,10 @@
       <Elsewhere />
     {:else if route.name === 'place'}
       {#key placeKey(route.place)}<PlaceDetail place={route.place} />{/key}
+    {:else if route.name === 'place-history'}
+      {#key placeKey(route.place)}
+        <PlaceHistory place={route.place} view={route.view} period={route.period} />
+      {/key}
     {:else if route.name === 'add-place'}
       <PlaceSearch mode="add" />
     {:else if route.name === 'home-place'}

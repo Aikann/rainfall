@@ -134,6 +134,31 @@ describe('Open-Meteo routes', () => {
     expect(parseRoute('#/elsewhere/48,2/a/b/c')).toEqual({ name: 'home' })
   })
 
+  it('opens the history of a town, by year or by month', () => {
+    const brest = { latitude: 48.39, longitude: -4.49, name: 'Brest', region: 'Bretagne' }
+    const routes: Route[] = [
+      { name: 'place-history', place: brest, view: 'year' },
+      { name: 'place-history', place: brest, view: 'year', period: '1985' },
+      { name: 'place-history', place: brest, view: 'month', period: '2024-02' },
+      { name: 'place-history', place: { latitude: 1, longitude: 2 }, view: 'month' },
+    ]
+    for (const route of routes) expect(parseRoute(routeHref(route))).toEqual(route)
+    expect(hrefs.placeHistory(brest)).toBe('#/elsewhere/history/year/48.39,-4.49/Brest/Bretagne')
+    expect(hrefs.placeHistory(brest, 'month', '2024-02')).toBe(
+      '#/elsewhere/history/month/2024-02/48.39,-4.49/Brest/Bretagne',
+    )
+    expect(tabOf(routes[0]!)).toBe('elsewhere')
+  })
+
+  it('sends a malformed town history home', () => {
+    expect(parseRoute('#/elsewhere/history')).toEqual({ name: 'home' })
+    expect(parseRoute('#/elsewhere/history/year')).toEqual({ name: 'home' })
+    expect(parseRoute('#/elsewhere/history/week/48,2')).toEqual({ name: 'home' })
+    expect(parseRoute('#/elsewhere/history/year/2024-02/48,2')).toEqual({ name: 'home' })
+    expect(parseRoute('#/elsewhere/history/month/2024-13/48,2')).toEqual({ name: 'home' })
+    expect(parseRoute('#/elsewhere/history/year/2024/brest')).toEqual({ name: 'home' })
+  })
+
   it('keeps the Ailleurs tab on its screens', () => {
     expect(tabOf({ name: 'elsewhere' })).toBe('elsewhere')
     expect(tabOf({ name: 'add-place' })).toBe('elsewhere')

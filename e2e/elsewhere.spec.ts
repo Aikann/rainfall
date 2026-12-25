@@ -197,6 +197,52 @@ test('a town opens on its forecast and can leave the favourites', async ({ page 
   await expect(page.getByText('Aucune ville favorite')).toBeVisible()
 })
 
+/** The total once counted up: the figure shown, then the one read by VoiceOver. */
+const historyTotal = (mm: number) => new RegExp(`^${mm}\\s*${mm}\\s*mm$`)
+
+test('a town’s history shows any year or month since 1940', async ({ page }) => {
+  await fakeOpenMeteo(page)
+  await openApp(page, '/#/elsewhere/48.39,-4.49/Brest/Bretagne')
+  await expect(heading(page, 'Brest')).toBeVisible()
+  const main = page.getByRole('main')
+  await main.getByRole('link', { name: 'Historique' }).click()
+
+  // The current year first, month by month.
+  await expect(heading(page, 'Brest')).toBeVisible()
+  await expect(main.getByText('Historique', { exact: true })).toBeVisible()
+  const year = page.getByRole('combobox', { name: 'Année' })
+  await expect(year).toHaveValue('2026')
+  await expect(page.getByTestId('place-history-total')).toBeVisible()
+  await expect(page.getByText('jusqu’à hier')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Année suivante' })).toHaveCount(0)
+
+  // An old year, from the archive: 2 mm a day.
+  await year.selectOption('1985')
+  await expect(page).toHaveURL(/#\/elsewhere\/history\/year\/1985\/48\.39,-4\.49\/Brest\/Bretagne$/)
+  await expect(page.getByTestId('place-history-total')).toHaveText(historyTotal(730))
+  await expect(page.getByTestId('archive-note')).toBeVisible()
+  await expect(page.getByText('Mois le plus arrosé')).toBeVisible()
+
+  // The month view keeps the year: December 1985, then February.
+  await main.getByText('Mois', { exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Mois' })).toHaveValue('12')
+  await expect(page.getByRole('combobox', { name: 'Année' })).toHaveValue('1985')
+  await expect(page.getByTestId('place-history-total')).toHaveText(historyTotal(62))
+  await page.getByRole('combobox', { name: 'Mois' }).selectOption({ label: 'Février' })
+  await expect(page.getByTestId('place-history-total')).toHaveText(historyTotal(56))
+  await page.getByRole('link', { name: 'Mois suivant' }).click()
+  await expect(page.getByRole('combobox', { name: 'Mois' })).toHaveValue('3')
+
+  // This month, from the precise estimates: 0, 2 or 4 mm a day up to yesterday.
+  await page.goto('/#/elsewhere/history/month/48.39,-4.49/Brest/Bretagne')
+  await expect(page.getByRole('combobox', { name: 'Mois' })).toHaveValue('11')
+  await expect(page.getByTestId('place-history-total')).toHaveText(historyTotal(38))
+  await expect(page.getByTestId('archive-note')).toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Retour' }).click()
+  await expect(page.getByRole('heading', { name: 'Prévisions' })).toBeVisible()
+})
+
 test('says so in plain French when Open-Meteo cannot be reached', async ({ page }) => {
   const server = await fakeOpenMeteo(page)
   server.offline = true
