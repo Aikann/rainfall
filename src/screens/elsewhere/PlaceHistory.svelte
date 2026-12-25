@@ -9,6 +9,7 @@
   import { estimateStatus, type EstimateStatus } from '../../lib/history-estimate'
   import { describeWeatherError } from '../../lib/messages'
   import {
+    addressPeriod,
     clampPeriod,
     finishedDays,
     fromArchive,
@@ -55,9 +56,15 @@
 
   let range = $derived(finishedDays(view, selected, today))
   let archive = $derived(fromArchive(selected))
-  // Before 2022 the archive, a whole year at once; then the estimates of the rest of the app.
+  // A whole year at once, so moving from month to month is instant: before 2022
+  // the archive, then the estimates of the rest of the app (up to yesterday).
+  let yearRange = $derived(finishedDays('year', String(year), today))
   let request = $derived(
-    range ? (archive ? archiveRain(place, year) : placeRain(place, range.from, range.to)) : null,
+    range && yearRange
+      ? archive
+        ? archiveRain(place, year)
+        : placeRain(place, yearRange.from, yearRange.to)
+      : null,
   )
   let status = $derived.by((): EstimateStatus | null => {
     if (!request) return null
@@ -106,14 +113,10 @@
 
   const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase('fr-FR') + text.slice(1)
 
-  function go(nextView: HistoryView, nextPeriod: string) {
-    const kept = clampPeriod(nextView, nextPeriod, today)
-    // The current period needs no date in the address.
-    const last = periodBounds(nextView, today).last
-    location.hash = hrefs.placeHistory(place, nextView, kept === last ? undefined : kept)
-  }
-
-  const href = (key: string) => hrefs.placeHistory(place, view, key)
+  // The default period needs no date in the address.
+  const href = (nextView: HistoryView, key: string) =>
+    hrefs.placeHistory(place, nextView, addressPeriod(nextView, key, today))
+  const go = (nextView: HistoryView, key: string) => (location.hash = href(nextView, key))
   const chooseYear = (event: Event) => {
     const chosen = (event.currentTarget as HTMLSelectElement).value
     go(view, view === 'year' ? chosen : `${chosen}-${selected.slice(5, 7)}`)
@@ -128,7 +131,10 @@
   <a class="back" href={hrefs.place(place)}>
     <Icon name="chevronLeft" size={1.1} strokeWidth={2.8} />Retour
   </a>
-  <h1 tabindex="-1">{name}</h1>
+  <!-- Focused at each move: VoiceOver says the period shown, not only the town. -->
+  <h1 tabindex="-1">
+    {name}<span class="visually-hidden">, {periodTitle(view, selected)}</span>
+  </h1>
   <p class="subtitle">Historique</p>
 </header>
 
@@ -146,12 +152,11 @@
   <IconButton
     label={view === 'month' ? 'Mois précédent' : 'Année précédente'}
     icon="chevronLeft"
-    href={href(previous)}
+    href={href(view, previous)}
     disabled={previous < bounds.first}
   />
-  <!-- Native lists: the iPhone shows its wheel, VoiceOver reads them as they are. -->
+  <!-- Native lists: the iPhone shows its own picker, VoiceOver reads them as they are. -->
   <div class="choices">
-    <h2 class="visually-hidden">{periodTitle(view, selected)}</h2>
     {#if view === 'month'}
       <label class="choice">
         <span class="visually-hidden">Mois</span>
@@ -174,7 +179,7 @@
   <IconButton
     label={view === 'month' ? 'Mois suivant' : 'Année suivante'}
     icon="chevronRight"
-    href={href(next)}
+    href={href(view, next)}
     disabled={next > bounds.last}
   />
 </div>
@@ -299,7 +304,7 @@
 
   select {
     appearance: none;
-    min-height: var(--size-segment);
+    min-height: max(var(--touch-min), var(--size-segment));
     padding: 0 2rem 0 0.8rem;
     border: 2px solid var(--color-border-strong);
     border-radius: var(--radius-control);

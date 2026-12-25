@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addressPeriod,
   clampPeriod,
   finishedDays,
   fromArchive,
@@ -25,6 +26,16 @@ describe('periods of a town’s history', () => {
     expect(clampPeriod('year', '2030', TODAY)).toBe('2026')
     expect(clampPeriod('month', '2026-12', TODAY)).toBe('2026-11')
     expect(clampPeriod('month', '1985-02', TODAY)).toBe('1985-02')
+  })
+
+  it('open on the previous period when nothing of the current one is over', () => {
+    expect(clampPeriod('year', undefined, '2027-01-01')).toBe('2026')
+    expect(clampPeriod('month', undefined, '2026-12-01')).toBe('2026-11')
+    expect(clampPeriod('year', '2027', '2027-01-01')).toBe('2027')
+    expect(addressPeriod('year', '2026', '2027-01-01')).toBeUndefined()
+    expect(addressPeriod('year', '2027', '2027-01-01')).toBe('2027')
+    expect(addressPeriod('month', '2026-11', TODAY)).toBeUndefined()
+    expect(addressPeriod('month', '1985-02', TODAY)).toBe('1985-02')
   })
 
   it('move by month or by year', () => {

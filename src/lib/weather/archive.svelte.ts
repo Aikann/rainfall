@@ -25,7 +25,10 @@ export class ArchiveRain {
 
 /** Years kept in memory; the oldest looked at are forgotten beyond that. */
 const MAX_YEARS = 30
-/** After a failure, ask again at the next look, but not more often than this. */
+/**
+ * After a failure, ask again at the next look (the clock ticks every minute
+ * and when the app comes back), but not sooner than this.
+ */
 export const ARCHIVE_RETRY_MS = 30_000
 
 type Entry = { request: ArchiveRain; fetching: boolean; failedAt?: number }
@@ -77,6 +80,8 @@ export function archiveRain(place: Place, year: number): ArchiveRain {
 
 async function load(entry: Entry, place: Place, year: number) {
   const target = entry.request
+  // A new try after a failure shows as loading, not as the old error.
+  if (target.status === 'error') target.status = 'loading'
   try {
     const rain = await client.archiveDaily(place, dayKey(year, 1, 1), dayKey(year, 12, 31))
     target.rain = rain

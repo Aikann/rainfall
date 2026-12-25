@@ -88,6 +88,8 @@ describe('archive rain', () => {
     fake.failing = false
     setNow(start + ARCHIVE_RETRY_MS)
     expect(archiveRain(brest, 1985)).toBe(rain)
+    await Promise.resolve()
+    expect(rain.status).toBe('loading')
     await settle()
     expect(fake.calls).toHaveLength(2)
     expect(rain.status).toBe('ready')

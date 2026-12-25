@@ -13,11 +13,11 @@ import {
   daysBetween,
   daysInMonth,
   monthKey,
+  monthlyTotals,
   monthOfDay,
   totalBetween,
   type DailyRain,
   type DayKey,
-  type MonthKey,
 } from './domain'
 import type { HistoryView } from './router'
 import { HISTORY_START } from './weather/open-meteo'
@@ -33,11 +33,32 @@ export function periodBounds(view: HistoryView, today: DayKey): { first: string;
     : { first: String(FIRST_YEAR), last: today.slice(0, 4) }
 }
 
-/** The period asked for, kept between 1940 and now; absent → the current one. */
+/**
+ * The period shown when none is asked for: the current one, or the previous
+ * one on its first day (1 January, the 1st of the month), when nothing of the
+ * current one is over yet.
+ */
+export function defaultPeriod(view: HistoryView, today: DayKey): string {
+  const { last } = periodBounds(view, today)
+  return finishedDays(view, last, today) ? last : shiftPeriod(view, last, -1)
+}
+
+/** The period asked for, kept between 1940 and now; absent → `defaultPeriod`. */
 export function clampPeriod(view: HistoryView, period: string | undefined, today: DayKey): string {
   const { first, last } = periodBounds(view, today)
-  if (!period || period > last) return last
+  if (!period) return defaultPeriod(view, today)
+  if (period > last) return last
   return period < first ? first : period
+}
+
+/** The period as written in the address: none for the default one. */
+export function addressPeriod(
+  view: HistoryView,
+  period: string,
+  today: DayKey,
+): string | undefined {
+  const kept = clampPeriod(view, period, today)
+  return kept === defaultPeriod(view, today) ? undefined : kept
 }
 
 /** The period `delta` months or years away. */
@@ -101,8 +122,8 @@ export function periodFigures(
   const until = range?.to
   const values: PeriodValue[] =
     view === 'year'
-      ? Array.from({ length: 12 }, (_, i) =>
-          monthValue(rain, monthKey(Number(period), i + 1), until),
+      ? monthlyTotals(rain, Number(period), until ?? '').map((mm, i) =>
+          until === undefined || `${monthKey(Number(period), i + 1)}-01` > until ? 'future' : mm,
         )
       : daysBetween(periodDays('month', period).from, periodDays('month', period).to).map((day) =>
           until === undefined || day > until ? 'future' : day in rain ? rain[day] : null,
@@ -118,13 +139,6 @@ export function periodFigures(
     rainyDays: finished.filter((day) => day in rain && rain[day] >= threshold).length,
     wettest,
   }
-}
-
-function monthValue(rain: DailyRain, month: MonthKey, until: DayKey | undefined): PeriodValue {
-  const first = `${month}-01`
-  if (until === undefined || first > until) return 'future'
-  const last = periodDays('month', month).to
-  return totalBetween(rain, first, last < until ? last : until).totalMm
 }
 
 /** Whether every finished day of the period is known. */
