@@ -24,6 +24,8 @@ export type Route =
   | { name: 'elsewhere' }
   /** One town; its name travels in the address so towns found by search work too. */
   | { name: 'place'; place: Place }
+  /** A town's rain by month (`YYYY`) or by day (`YYYY-MM`); absent period = the current one. */
+  | { name: 'place-history'; place: Place; view: HistoryView; period?: string }
   /** Search a town to add to the favourites. */
   | { name: 'add-place' }
   /** Search the home's town; `back`: the address to return to (the settings if absent). */
@@ -45,11 +47,11 @@ export function parseRoute(hash: string): Route {
     if (second === undefined) return { name: 'history', view: 'month' }
     if (second !== 'month' && second !== 'year') return HOME
     if (period === undefined) return { name: 'history', view: second }
-    const valid = second === 'month' ? /^\d{4}-(0[1-9]|1[0-2])$/ : /^\d{4}$/
-    return valid.test(period) ? { name: 'history', view: second, period } : HOME
+    return validPeriod(second, period) ? { name: 'history', view: second, period } : HOME
   }
   if (first === 'elsewhere' && second !== undefined) {
     if (second === 'add') return rest.length === 0 ? { name: 'add-place' } : HOME
+    if (second === 'history') return parsePlaceHistory(rest) ?? HOME
     const place = parsePlaceSegments(second, rest)
     return place ? { name: 'place', place } : HOME
   }
@@ -89,13 +91,10 @@ export function routeHref(route: Route): string {
       return `#/history/${route.view}${route.period ? `/${route.period}` : ''}`
     case 'edit':
       return `#/readings/${encodeURIComponent(route.id)}`
-    case 'place': {
-      const { latitude, longitude, name, region } = route.place
-      const parts = [`${latitude},${longitude}`]
-      if (name) parts.push(encodeURIComponent(name))
-      if (name && region) parts.push(encodeURIComponent(region))
-      return `#/elsewhere/${parts.join('/')}`
-    }
+    case 'place':
+      return `#/elsewhere/${placeSegments(route.place)}`
+    case 'place-history':
+      return `#/elsewhere/history/${route.view}/${route.period ? `${route.period}/` : ''}${placeSegments(route.place)}`
     case 'add-place':
       return '#/elsewhere/add'
     case 'home-place':
@@ -121,7 +120,37 @@ export const hrefs = {
   /** The home town's search, coming back to `back` (an address of the app) once chosen. */
   homePlace: (back?: string) => routeHref({ name: 'home-place', back }),
   place: (place: Place) => routeHref({ name: 'place', place }),
+  placeHistory: (place: Place, view: HistoryView = 'year', period?: string) =>
+    routeHref({ name: 'place-history', place, view, period }),
 } as const
+
+function validPeriod(view: HistoryView, period: string): boolean {
+  return (view === 'month' ? /^\d{4}-(0[1-9]|1[0-2])$/ : /^\d{4}$/).test(period)
+}
+
+/** `48.39,-4.49` [/ name [/ region]], the end of a town's address. */
+function placeSegments(place: Place): string {
+  const { latitude, longitude, name, region } = place
+  const parts = [`${latitude},${longitude}`]
+  if (name) parts.push(encodeURIComponent(name))
+  if (name && region) parts.push(encodeURIComponent(region))
+  return parts.join('/')
+}
+
+/** `month|year` [/ period] / coordinates [/ name [/ region]]. */
+function parsePlaceHistory(parts: string[]): Route | undefined {
+  const [view, ...after] = parts
+  if (view !== 'month' && view !== 'year') return undefined
+  // The period is optional: coordinates always hold a comma, a period never does.
+  const period = after[0] !== undefined && !after[0].includes(',') ? after.shift() : undefined
+  if (period !== undefined && !validPeriod(view, period)) return undefined
+  const [coordinates, ...rest] = after
+  const place = coordinates === undefined ? undefined : parsePlaceSegments(coordinates, rest)
+  if (!place) return undefined
+  return period
+    ? { name: 'place-history', place, view, period }
+    : { name: 'place-history', place, view }
+}
 
 function safeDecode(part: string): string | undefined {
   try {
@@ -160,6 +189,7 @@ export function tabOf(route: Route): Tab | null {
     case 'elsewhere':
       return route.name
     case 'place':
+    case 'place-history':
     case 'add-place':
       return 'elsewhere'
     default:

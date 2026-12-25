@@ -30,6 +30,7 @@
   import { formatAmount } from '../../lib/format'
   import { describeWeatherError } from '../../lib/messages'
   import { hrefs } from '../../lib/router'
+  import BigButton from '../../lib/ui/BigButton.svelte'
   import Card from '../../lib/ui/Card.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
   import { placeRain } from '../../lib/weather/rain.svelte'
@@ -222,6 +223,10 @@
       detail="jusqu’à hier"
     />
   </div>
+
+  <BigButton variant="secondary" icon="chart" href={hrefs.placeHistory(place)}>
+    Historique
+  </BigButton>
 
   <Card as="section" labelledby="records-title" padding="compact">
     <h2 id="records-title">Depuis 1940</h2>
