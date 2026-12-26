@@ -59,7 +59,12 @@ export type Settings = {
   showEstimates?: boolean
   /** The mascot's daily anecdote on the home screen; absent = shown. */
   showAnecdotes?: boolean
+  /** The mascot of the home screen; absent = the drop. */
+  mascot?: MascotKind
 }
+
+/** `drop`: Perle, the rain drop; `frog`: Rainette, the frog. */
+export type MascotKind = 'drop' | 'frog'
 
 /** A town found with the Open-Meteo geocoding search. */
 export type Place = {

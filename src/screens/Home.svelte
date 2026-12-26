@@ -87,7 +87,7 @@
 
 <div class="hello">
   <div class="greeting">
-    <Mascot onclick={() => anecdote.next()} />
+    <Mascot kind={app.settings.mascot} onclick={() => anecdote.next()} />
     <div class="greeting-text">
       <h1 tabindex="-1">{greeting}</h1>
       <p class="date" data-testid="today">{today}</p>

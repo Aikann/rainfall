@@ -91,3 +91,21 @@ test('the mascot greets again when tapped', async ({ page }) => {
   await expect.poll(async () => drawing?.evaluate((svg) => svg.isConnected)).toBe(false)
   await expect(mascot.locator('svg')).toHaveCount(1)
 })
+
+test('the frog can replace the drop on the home screen', async ({ page }) => {
+  await openApp(page)
+  const mascot = page.getByTestId('mascot')
+  await expect(mascot).toHaveAttribute('data-kind', 'drop')
+
+  await page.goto('/#/settings')
+  const choice = page.getByRole('group', { name: 'Mascotte' })
+  await expect(choice.getByRole('radio', { name: 'Perle' })).toBeChecked()
+  await choice.getByText('Rainette').click()
+  await expect(choice.getByRole('radio', { name: 'Rainette' })).toBeChecked()
+
+  await page.goto('/#/')
+  await expect(mascot).toHaveAttribute('data-kind', 'frog')
+  // Kept after a restart.
+  await page.reload()
+  await expect(mascot).toHaveAttribute('data-kind', 'frog')
+})

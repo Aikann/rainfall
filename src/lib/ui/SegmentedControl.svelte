@@ -1,4 +1,6 @@
 <script lang="ts" generics="T extends string">
+  import type { Snippet } from 'svelte'
+
   type Option = { value: T; label: string }
 
   type Props = {
@@ -16,6 +18,8 @@
      * `solid`: separate buttons, selected one filled with the primary colour.
      */
     variant?: 'track' | 'solid'
+    /** A decorative picture above each option's label. */
+    picture?: Snippet<[T]>
     onchange?: (value: T) => void
   }
 
@@ -26,6 +30,7 @@
     value = $bindable(),
     name,
     variant = 'solid',
+    picture,
     onchange,
   }: Props = $props()
 </script>
@@ -47,6 +52,7 @@
             onchange?.(option.value)
           }}
         />
+        {@render picture?.(option.value)}
         <span>{option.label}</span>
       </label>
     {/each}
@@ -79,6 +85,7 @@
     flex: 1 1 0;
     min-width: 0;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
