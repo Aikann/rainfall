@@ -62,7 +62,7 @@ test('the settings switch hides the anecdote', async ({ page }) => {
   await expect(page.getByTestId('anecdote')).toBeVisible()
 
   await page.goto('/?demo#/settings')
-  const toggle = page.getByRole('switch', { name: 'Anecdotes de la goutte' })
+  const toggle = page.getByRole('switch', { name: 'Anecdotes de la mascotte' })
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-checked', 'false')

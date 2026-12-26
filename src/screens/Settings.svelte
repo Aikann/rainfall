@@ -5,6 +5,7 @@
   import { TEXT_SIZE_OPTIONS } from '../lib/text-size'
   import BigButton from '../lib/ui/BigButton.svelte'
   import Card from '../lib/ui/Card.svelte'
+  import MascotDrawing from '../lib/ui/MascotDrawing.svelte'
   import ListRow from '../lib/ui/ListRow.svelte'
   import PageHeader from '../lib/ui/PageHeader.svelte'
   import SegmentedControl from '../lib/ui/SegmentedControl.svelte'
@@ -35,6 +36,11 @@
     ;(document.activeElement as HTMLElement | null)?.blur()
     notify('Prénom enregistré', undefined, true)
   }
+
+  const MASCOT_OPTIONS = [
+    { value: 'drop', label: 'Perle' },
+    { value: 'frog', label: 'Rainette' },
+  ] as const
 
   const THRESHOLD_OPTIONS = [
     { value: '0.2', label: '0,2 mm' },
@@ -86,9 +92,24 @@
       value={app.settings.textSize}
       onchange={(textSize) => updateSettings({ textSize })}
     />
+    <div class="mascot-choice">
+      <!-- On a track: the selected option stays white, where both drawings show well. -->
+      <SegmentedControl
+        name="mascot"
+        label="Mascotte"
+        variant="track"
+        options={MASCOT_OPTIONS}
+        value={app.settings.mascot ?? 'drop'}
+        onchange={(mascot) => void updateSettings({ mascot })}
+      >
+        {#snippet picture(kind)}
+          <span class="mascot-picture"><MascotDrawing {kind} /></span>
+        {/snippet}
+      </SegmentedControl>
+    </div>
     <div class="switch-row">
       <Switch
-        label="Anecdotes de la goutte"
+        label="Anecdotes de la mascotte"
         checked={app.settings.showAnecdotes !== false}
         testid="anecdotes-toggle"
         onchange={(showAnecdotes) => void updateSettings({ showAnecdotes })}
@@ -214,6 +235,15 @@
   .muted {
     font-size: var(--text-secondary);
     color: var(--color-text-muted);
+  }
+
+  .mascot-choice {
+    margin-top: 16px;
+  }
+
+  .mascot-picture {
+    width: 2.8rem;
+    margin-top: 0.3rem;
   }
 
   .switch-row {

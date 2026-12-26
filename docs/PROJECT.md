@@ -73,7 +73,7 @@ committed.
   each with the last 7 days, yesterday and tomorrow; a town's page adds the
   forecast, month and year totals and a comparison with the home gauge.
   Towns are found by name and starred to become favourites.
-- **The mascot's anecdote**: on the home screen, the rain-drop mascot says
+- **The mascot's anecdote**: on the home screen, the mascot (a rain drop or a frog, chosen in the settings) says
   one short fact a day (favourite towns, 40 reference towns across France,
   the gauge's own records, the forecast); tapping it gives another one.
   France rankings are among a fixed list of 40 towns, said as such: Open-Meteo

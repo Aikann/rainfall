@@ -274,6 +274,9 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
   A rain-drop mascot (mockup "D · Goutte brillante") stands next to the
   greeting: it drops in, bounces with a small splash and settles each time
   the home screen opens (`src/lib/ui/Mascot.svelte`, decorative).
+  The settings offer a choice of mascot (`mascot`, absent = the drop, kept on
+  the device only): **Perle**, the drop, or **Rainette**, a frog in the same
+  style that jumps instead. The anecdotes are the same for both.
 - **Anecdotes of the mascot** (mockups A1–A2): one short anecdote a day in
   a bubble under « Bonjour », in the drop's friendly but sober voice, without
   category labels; tapping the drop shows another one. Kinds: favourite
@@ -287,7 +290,7 @@ parallel (pure logic vs. visual shell). Phase 2 steps (8–9) may be done before
   sentence seen more than 3 days ago may come back); no bubble when nothing
   certain; a few quantity sentences also come as concrete comparisons
   (glasses, watering cans, bathtubs on a 100 m² roof, water up to the knees),
-  never forced, from the gauge only; switch « Anecdotes de la goutte » in the settings (`showAnecdotes`,
+  never forced, from the gauge only; switch « Anecdotes de la mascotte » in the settings (`showAnecdotes`,
   absent = on). When the weather is slow, the drop speaks after 5 s with
   what has answered (not kept as the anecdote of the day); the real choice
   takes its place once every source has answered. Code: `src/lib/anecdotes/` (one pure function per kind, a
